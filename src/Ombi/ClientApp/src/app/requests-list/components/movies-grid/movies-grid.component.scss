@@ -3,7 +3,13 @@
 // Movie-specific: poster aspect ratio.
 // No max-height: with a fixed aspect-ratio, a height cap shrinks the poster's
 // width instead (133px in a 280px+ card), leaving empty space beside it.
-// Narrower columns keep full-width posters a sensible size.
+// Narrower columns keep full-width posters a sensible size. The loading
+// skeleton (grid-spinner) reads the same sizes so nothing shifts on load.
+:host {
+  --request-skeleton-media-max-height: none;
+  --request-skeleton-min-column: 200px;
+}
+
 .card-poster {
   aspect-ratio: 2/3;
 }
@@ -13,6 +19,10 @@
 }
 
 @media (max-width: 640px) {
+  :host {
+    --request-skeleton-min-column: 150px;
+  }
+
   .card-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
