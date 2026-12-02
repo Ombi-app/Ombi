@@ -1,9 +1,21 @@
 @use "./styles/variables.scss" as *;
 
-// Movie-specific: poster aspect ratio
+// Movie-specific: poster aspect ratio.
+// No max-height: with a fixed aspect-ratio, a height cap shrinks the poster's
+// width instead (133px in a 280px+ card), leaving empty space beside it.
+// Narrower columns keep full-width posters a sensible size.
 .card-poster {
   aspect-ratio: 2/3;
-  max-height: 200px;
+}
+
+.card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+@media (max-width: 640px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
 }
 
 // Card select checkbox overlay
