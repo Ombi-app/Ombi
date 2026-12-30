@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using Ombi.Api.External.ExternalApis.TheMovieDb;
+using Ombi.Api.External.ExternalApis.TheMovieDb.Models;
 using Moq.AutoMock;
 using NUnit.Framework;
 using Ombi.Core.Settings;
@@ -24,6 +27,43 @@ namespace Ombi.Schedule.Tests
     [TestFixture]
     public class NewsletterTests
     {
+        [Test]
+        public void CreateMovieHtmlContent_HandlesMissingOverviewAndGenres()
+        {
+            var subject = new AutoMocker().CreateInstance<NewsletterJob>();
+            var method = typeof(NewsletterJob).GetMethod("CreateMovieHtmlContent", BindingFlags.NonPublic | BindingFlags.Instance);
+            SetHtmlBuilder(subject);
+
+            Assert.That(() => method.Invoke(subject, new object[] { new MovieResponseDto { Title = "Movie A" }, "http://media" }),
+                Throws.Nothing);
+        }
+
+        [Test]
+        public async Task ProcessMovies_SkipsMovieTmdbDoesNotKnow()
+        {
+            var mocker = new AutoMocker();
+            mocker.GetMock<IMovieDbApi>()
+                .Setup(x => x.GetMovieInformationWithExtraInfo(95350, "en"))
+                .ReturnsAsync(new MovieResponseDto());
+            var subject = mocker.CreateInstance<NewsletterJob>();
+            var method = typeof(NewsletterJob).GetMethod("ProcessMovies", BindingFlags.NonPublic | BindingFlags.Instance);
+            var content = new List<IMediaServerContent> { new PlexServerContent { TheMovieDbId = "95350", Title = "Lanterns" } };
+
+            var html = SetHtmlBuilder(subject);
+
+            await (Task)method.Invoke(subject, new object[] { content, "en" });
+
+            Assert.That(html.ToString(), Is.Empty);
+        }
+
+        private static StringBuilder SetHtmlBuilder(NewsletterJob subject)
+        {
+            var html = new StringBuilder();
+            typeof(NewsletterJob).BaseType.GetField("sb", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(subject, html);
+            return html;
+        }
+
+
         [Test]
         public async Task GetMoviesContent_DeduplicatesSameMediaAcrossDifferentRows()
         {
