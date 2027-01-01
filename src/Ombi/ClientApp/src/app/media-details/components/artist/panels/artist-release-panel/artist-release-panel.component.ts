@@ -59,7 +59,7 @@ export class ArtistReleasePanel implements OnChanges {
                 if (!a.image) {
                     this.searchService.getReleaseGroupArt(a.id).subscribe({
                         next: x => {
-                            if (x && x.image) {
+                            if (x?.image) {
                                 a.image = x.image;
                             }
                         },
