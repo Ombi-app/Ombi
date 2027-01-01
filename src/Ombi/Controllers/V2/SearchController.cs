@@ -493,7 +493,6 @@ namespace Ombi.Controllers.V2
         /// </summary>
         [HttpGet("lidarr/image/{entityType}/{id:int}/{filename}")]
         [AllowAnonymous]
-        [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Any)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetLidarrImage(string entityType, int id, string filename)
@@ -522,6 +521,7 @@ namespace Ombi.Controllers.V2
                 return NotFound();
             }
 
+            Response.Headers["Cache-Control"] = "public, max-age=86400";
             return File(image.Data, image.ContentType);
         }
 
