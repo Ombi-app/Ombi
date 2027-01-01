@@ -16,7 +16,8 @@ namespace Ombi.Core.Helpers
 
         private static readonly Regex SafeFileNameRegex = new Regex(
             @"^[a-zA-Z0-9_-]{1,100}\.(jpg|png|gif)$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
+            TimeSpan.FromSeconds(1));
 
         public static bool IsValidEntityType(string entityType)
         {
