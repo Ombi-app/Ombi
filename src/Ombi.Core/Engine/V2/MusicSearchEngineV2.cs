@@ -269,79 +269,11 @@ namespace Ombi.Core.Engine.V2
             {
                 if (lidarrArtist.id > 0)
                 {
-                    // Artist is in Lidarr's library: full local discography.
-                    var albums = await _lidarrApi.GetAllAlbumsByArtistId(lidarrArtist.id, lidarrSettings.ApiKey, lidarrSettings.FullUri);
-                    foreach (var album in albums ?? new List<AlbumResponse>())
-                    {
-                        if (album == null || string.IsNullOrEmpty(album.foreignAlbumId) || !seen.Add(album.foreignAlbumId))
-                        {
-                            continue;
-                        }
-
-                        releases.Add(new ReleaseGroup
-                        {
-                            Id = album.foreignAlbumId,
-                            Title = album.title,
-                            ReleaseType = album.albumType,
-                            ReleaseDate = FormatReleaseDate(album.releaseDate),
-                            Image = LidarrImageHelper.GetAlbumCoverUrl(album.id, album.images),
-                            Monitored = album.monitored,
-                            PercentOfTracks = album.statistics?.percentOfTracks ?? 0m
-                        });
-                    }
+                    await AddLibraryDiscography(releases, seen, lidarrArtist.id, lidarrSettings);
                 }
                 else
                 {
-                    // Artist is not in Lidarr's library. Lidarr does not expose a full non-library
-                    // discography endpoint, so do a best-effort lookup by artist name via Lidarr only.
-                    var candidates = new List<AlbumLookup>();
-                    try
-                    {
-                        var lookedUp = await _lidarrApi.AlbumLookup(lidarrArtist.artistName, lidarrSettings.ApiKey, lidarrSettings.FullUri);
-                        if (lookedUp != null)
-                        {
-                            candidates.AddRange(lookedUp.Where(x => x != null));
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger?.LogDebug(ex, "Lidarr album lookup failed for artist {ArtistName}", lidarrArtist.artistName);
-                    }
-
-                    try
-                    {
-                        var searchResults = await _lidarrApi.Search(lidarrArtist.artistName, lidarrSettings.ApiKey, lidarrSettings.FullUri);
-                        if (searchResults != null)
-                        {
-                            candidates.AddRange(searchResults.Where(x => x?.album != null).Select(x => x.album));
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger?.LogDebug(ex, "Lidarr unified search failed for artist {ArtistName}", lidarrArtist.artistName);
-                    }
-
-                    foreach (var album in candidates
-                        .Where(x => !string.IsNullOrEmpty(x.foreignAlbumId)
-                                    && x.artist != null
-                                    && string.Equals(x.artist.foreignArtistId, artistId, StringComparison.OrdinalIgnoreCase))
-                        .OrderByDescending(x => x.releaseDate))
-                    {
-                        if (!seen.Add(album.foreignAlbumId))
-                        {
-                            continue;
-                        }
-
-                        releases.Add(new ReleaseGroup
-                        {
-                            Id = album.foreignAlbumId,
-                            Title = album.title,
-                            ReleaseType = album.albumType,
-                            ReleaseDate = FormatReleaseDate(album.releaseDate),
-                            Image = LidarrImageHelper.GetAlbumCoverUrl(album.id ?? 0, album.images),
-                            Monitored = album.monitored
-                        });
-                    }
+                    await AddNonLibraryDiscography(releases, seen, artistId, lidarrArtist.artistName, lidarrSettings);
                 }
             }
             catch (Exception ex)
@@ -349,12 +281,108 @@ namespace Ombi.Core.Engine.V2
                 _logger?.LogWarning(ex, "Unable to retrieve discography for artist from Lidarr");
             }
 
-            foreach (var release in releases)
-            {
-                await RunSearchRules(release);
-            }
-
             return releases;
+        }
+
+        private async Task AddLibraryDiscography(List<ReleaseGroup> releases, HashSet<string> seen, int artistId, LidarrSettings lidarrSettings)
+        {
+            var albums = await _lidarrApi.GetAllAlbumsByArtistId(artistId, lidarrSettings.ApiKey, lidarrSettings.FullUri);
+            foreach (var album in albums ?? new List<AlbumResponse>())
+            {
+                if (album == null || string.IsNullOrEmpty(album.foreignAlbumId) || !seen.Add(album.foreignAlbumId))
+                {
+                    continue;
+                }
+
+                releases.Add(MapLibraryAlbum(album));
+            }
+        }
+
+        private static ReleaseGroup MapLibraryAlbum(AlbumResponse album)
+        {
+            return new ReleaseGroup
+            {
+                Id = album.foreignAlbumId,
+                Title = album.title,
+                ReleaseType = album.albumType,
+                ReleaseDate = FormatReleaseDate(album.releaseDate),
+                Image = LidarrImageHelper.GetAlbumCoverUrl(album.id, album.images),
+                Monitored = album.monitored,
+                PercentOfTracks = album.statistics?.percentOfTracks ?? 0m
+            };
+        }
+
+        private async Task AddNonLibraryDiscography(List<ReleaseGroup> releases, HashSet<string> seen, string artistId, string artistName, LidarrSettings lidarrSettings)
+        {
+            // Artist is not in Lidarr's library. Lidarr does not expose a full non-library
+            // discography endpoint, so do a best-effort lookup by artist name via Lidarr only.
+            var candidates = await GetNonLibraryAlbumCandidates(artistName, lidarrSettings);
+            foreach (var album in candidates
+                .Where(x => !string.IsNullOrEmpty(x.foreignAlbumId)
+                            && x.artist != null
+                            && string.Equals(x.artist.foreignArtistId, artistId, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(x => x.releaseDate))
+            {
+                if (!seen.Add(album.foreignAlbumId))
+                {
+                    continue;
+                }
+
+                releases.Add(MapLookupAlbum(album));
+            }
+        }
+
+        private async Task<List<AlbumLookup>> GetNonLibraryAlbumCandidates(string artistName, LidarrSettings lidarrSettings)
+        {
+            var candidates = new List<AlbumLookup>();
+            await AddAlbumLookupCandidates(candidates, artistName, lidarrSettings);
+            await AddSearchAlbumCandidates(candidates, artistName, lidarrSettings);
+            return candidates;
+        }
+
+        private async Task AddAlbumLookupCandidates(List<AlbumLookup> candidates, string artistName, LidarrSettings lidarrSettings)
+        {
+            try
+            {
+                var lookedUp = await _lidarrApi.AlbumLookup(artistName, lidarrSettings.ApiKey, lidarrSettings.FullUri);
+                if (lookedUp != null)
+                {
+                    candidates.AddRange(lookedUp.Where(x => x != null));
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Lidarr album lookup failed for artist");
+            }
+        }
+
+        private async Task AddSearchAlbumCandidates(List<AlbumLookup> candidates, string artistName, LidarrSettings lidarrSettings)
+        {
+            try
+            {
+                var searchResults = await _lidarrApi.Search(artistName, lidarrSettings.ApiKey, lidarrSettings.FullUri);
+                if (searchResults != null)
+                {
+                    candidates.AddRange(searchResults.Where(x => x?.album != null).Select(x => x.album));
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Lidarr unified search failed for artist");
+            }
+        }
+
+        private static ReleaseGroup MapLookupAlbum(AlbumLookup album)
+        {
+            return new ReleaseGroup
+            {
+                Id = album.foreignAlbumId,
+                Title = album.title,
+                ReleaseType = album.albumType,
+                ReleaseDate = FormatReleaseDate(album.releaseDate),
+                Image = LidarrImageHelper.GetAlbumCoverUrl(album.id ?? 0, album.images, album.remoteCover),
+                Monitored = album.monitored
+            };
         }
 
         private static string FormatReleaseDate(DateTime releaseDate)
