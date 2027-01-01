@@ -29,6 +29,7 @@ namespace Ombi.Core.Engine.V2
 {
     public class MusicSearchEngineV2 : BaseMediaEngine, IMusicSearchEngineV2
     {
+        private const string ArtistEntityType = "artist";
         private readonly IMusicBrainzApi _musicBrainzApi;
         private readonly ISettingsService<LidarrSettings> _lidarrSettings;
         private readonly ILidarrApi _lidarrApi;
@@ -249,10 +250,10 @@ namespace Ombi.Core.Engine.V2
             info.Type = artistResult.artistType;
             info.Disambiguation = artistResult.disambiguation;
             info.Overview = artistResult.overview;
-            info.Banner = LidarrImageHelper.GetImageUrl("artist", artistResult.id, artistResult.images, "banner");
-            info.Logo = LidarrImageHelper.GetImageUrl("artist", artistResult.id, artistResult.images, "clearlogo", "logo");
-            info.Poster = LidarrImageHelper.GetImageUrl("artist", artistResult.id, artistResult.images, "poster");
-            info.FanArt = LidarrImageHelper.GetImageUrl("artist", artistResult.id, artistResult.images, "fanart");
+            info.Banner = LidarrImageHelper.GetImageUrl(ArtistEntityType, artistResult.id, artistResult.images, "banner");
+            info.Logo = LidarrImageHelper.GetImageUrl(ArtistEntityType, artistResult.id, artistResult.images, "clearlogo", "logo");
+            info.Poster = LidarrImageHelper.GetImageUrl(ArtistEntityType, artistResult.id, artistResult.images, "poster");
+            info.FanArt = LidarrImageHelper.GetImageUrl(ArtistEntityType, artistResult.id, artistResult.images, "fanart");
             info.Links = GetLidarrLinks(artistResult.links);
             info.ReleaseGroups = await GetLidarrDiscography(artistId, artistResult, lidarrSettings);
 
