@@ -16,6 +16,9 @@ export interface IDiscoverCardResult {
     background: string|any;
 
     tvMovieDb?: boolean;
+    isArtistResult?: boolean;
+    artistId?: string;
+    artistName?: string;
 }
 
 export enum DiscoverOption {

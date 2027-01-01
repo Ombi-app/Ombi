@@ -68,7 +68,8 @@ namespace Ombi.Api.External.ExternalApis.Lidarr
 
             request.AddQueryString("term", $"lidarr:{foreignArtistId}");
             AddHeaders(request, apiKey);
-            return (await _api.Request<List<ArtistResult>>(request, token)).FirstOrDefault();
+            var artists = await _api.Request<List<ArtistResult>>(request, token);
+            return artists?.FirstOrDefault();
         }
 
         public async Task<AlbumLookup> GetAlbumByForeignId(string foreignArtistId, string apiKey, string baseUrl)
@@ -78,7 +79,26 @@ namespace Ombi.Api.External.ExternalApis.Lidarr
             request.AddQueryString("term", $"lidarr:{foreignArtistId}");
             AddHeaders(request, apiKey);
             var albums = await _api.Request<List<AlbumLookup>>(request);
-            return albums.FirstOrDefault();
+            return albums?.FirstOrDefault();
+        }
+
+        public Task<List<LidarrSearchResult>> Search(string searchTerm, string apiKey, string baseUrl, CancellationToken token = default)
+        {
+            var request = new Request($"{ApiVersion}/search", baseUrl, HttpMethod.Get);
+            request.AddQueryString("term", searchTerm);
+            AddHeaders(request, apiKey);
+            return _api.Request<List<LidarrSearchResult>>(request, token);
+        }
+
+        public Task<HttpResponseMessage> GetMediaCover(string entityType, int id, string fileName, string apiKey, string baseUrl, CancellationToken token = default)
+        {
+            var request = new Request($"{ApiVersion}/mediacover/{entityType}/{id}/{fileName}", baseUrl, HttpMethod.Get)
+            {
+                IgnoreErrors = true,
+                Retry = false
+            };
+            AddHeaders(request, apiKey);
+            return _api.Request(request, token);
         }
 
         public Task<AlbumByArtistResponse> GetAlbumsByArtist(string foreignArtistId)
@@ -110,7 +130,7 @@ namespace Ombi.Api.External.ExternalApis.Lidarr
             request.AddQueryString("foreignAlbumId", albumId);
             AddHeaders(request, apiKey);
             var albums = await _api.Request<List<AlbumByForeignId>>(request);
-            return albums.FirstOrDefault();
+            return albums?.FirstOrDefault();
         }
 
 

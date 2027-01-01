@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Ombi.Api.External.ExternalApis.Lidarr.Models;
@@ -24,5 +25,7 @@ namespace Ombi.Api.External.ExternalApis.Lidarr
         Task<LidarrStatus> Status(string apiKey, string baseUrl);
         Task<CommandResult> AlbumSearch(int[] albumIds, string apiKey, string baseUrl);
         Task<AlbumByForeignId> AlbumInformation(string albumId, string apiKey, string baseUrl);
+        Task<List<LidarrSearchResult>> Search(string searchTerm, string apiKey, string baseUrl, CancellationToken token = default);
+        Task<HttpResponseMessage> GetMediaCover(string entityType, int id, string fileName, string apiKey, string baseUrl, CancellationToken token = default);
     }
 }

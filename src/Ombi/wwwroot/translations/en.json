@@ -51,7 +51,8 @@
       "Update": "Update",
       "tvShow": "TV Show",
       "movie": "Movie",
-      "album": "Album"
+      "album": "Album",
+      "artist": "Artist"
     },
     "PasswordReset": {
         "EmailAddressPlaceholder": "Email Address",

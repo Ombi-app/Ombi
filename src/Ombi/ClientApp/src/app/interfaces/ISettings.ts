@@ -182,6 +182,7 @@ export interface ILidarrSettings extends IExternalSettings {
   languageProfileId: number;
   albumFolder: boolean;
   addOnly: boolean;
+  searchForMusicUsingLidarr: boolean;
 }
 
 export interface ILandingPageSettings extends ISettings {

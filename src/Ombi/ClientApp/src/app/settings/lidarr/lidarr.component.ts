@@ -70,6 +70,7 @@ export class LidarrComponent implements OnInit {
                     albumFolder: [x.albumFolder],
                     metadataProfileId: [x.metadataProfileId, [Validators.required]],
                     addOnly: [x.addOnly],
+                    searchForMusicUsingLidarr: [x.searchForMusicUsingLidarr],
                 });
                 
                 this.qualities = [];

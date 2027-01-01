@@ -5,7 +5,9 @@ namespace Ombi.Api.External.ExternalApis.Lidarr.Models
 {
     public class AlbumLookup
     {
+        public int? id { get; set; }
         public string title { get; set; }
+        public string overview { get; set; }
         public string status { get; set; }
         public string artistType { get; set; }
         public string disambiguation { get; set; }
