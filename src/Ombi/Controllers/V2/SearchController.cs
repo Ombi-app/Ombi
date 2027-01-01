@@ -560,7 +560,7 @@ namespace Ombi.Controllers.V2
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Unable to fetch Lidarr media cover {EntityType}/{Id}/{Filename}", entityType, id, filename);
+                _logger.LogWarning(ex, "Unable to fetch Lidarr media cover");
                 return null;
             }
         }
