@@ -158,44 +158,50 @@ namespace Ombi.Core.Engine.V2
             var lidarrSettings = await GetLidarrSettings();
             if (IsLidarrOnlySearch(lidarrSettings))
             {
-                try
-                {
-                    var albumInfo = await _lidarrApi.AlbumInformation(musicBrainzId, lidarrSettings.ApiKey, lidarrSettings.FullUri);
-                    if (albumInfo != null && albumInfo.id > 0)
-                    {
-                        var coverUrl = LidarrImageHelper.GetAlbumCoverUrl(albumInfo.id, albumInfo.images);
-                        if (!string.IsNullOrEmpty(coverUrl))
-                        {
-                            return new AlbumArt(coverUrl);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogWarning(ex, "Unable to retrieve Lidarr cover for album {AlbumId}", musicBrainzId);
-                }
-
                 // Never fall back to Cover Art Archive when searching via Lidarr.
-                return new AlbumArt();
+                return await GetLidarrReleaseGroupArt(musicBrainzId, lidarrSettings);
             }
 
             var art = await _musicBrainzApi.GetCoverArtForReleaseGroup(musicBrainzId, token);
-
-            if (art == null || !art.images.Any())
+            if (art?.images == null)
             {
                 return new AlbumArt();
             }
 
             foreach (var cover in art.images)
             {
-                if ((cover.thumbnails?.small ?? string.Empty).HasValue())
+                var small = cover?.thumbnails?.small;
+                if (small.HasValue())
                 {
-                    return new AlbumArt(cover.thumbnails.small.ToHttpsUrl());
+                    return new AlbumArt(small.ToHttpsUrl());
                 }
-                if ((cover.thumbnails?.large ?? string.Empty).HasValue())
+
+                var large = cover?.thumbnails?.large;
+                if (large.HasValue())
                 {
-                    return new AlbumArt(cover.thumbnails.large.ToHttpsUrl());
+                    return new AlbumArt(large.ToHttpsUrl());
                 }
+            }
+
+            return new AlbumArt();
+        }
+
+        private async Task<AlbumArt> GetLidarrReleaseGroupArt(string musicBrainzId, LidarrSettings lidarrSettings)
+        {
+            try
+            {
+                var albumInfo = await _lidarrApi.AlbumInformation(musicBrainzId, lidarrSettings.ApiKey, lidarrSettings.FullUri);
+                var coverUrl = albumInfo?.id > 0
+                    ? LidarrImageHelper.GetAlbumCoverUrl(albumInfo.id, albumInfo.images)
+                    : null;
+                if (!string.IsNullOrEmpty(coverUrl))
+                {
+                    return new AlbumArt(coverUrl);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Unable to retrieve Lidarr cover for album");
             }
 
             return new AlbumArt();
@@ -231,7 +237,7 @@ namespace Ombi.Core.Engine.V2
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "Unable to retrieve artist {ArtistId} from Lidarr", artistId);
+                _logger?.LogWarning(ex, "Unable to retrieve artist from Lidarr");
             }
 
             if (artistResult == null)
@@ -339,7 +345,7 @@ namespace Ombi.Core.Engine.V2
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "Unable to retrieve discography for artist {ArtistId} from Lidarr", artistId);
+                _logger?.LogWarning(ex, "Unable to retrieve discography for artist from Lidarr");
             }
 
             foreach (var release in releases)
