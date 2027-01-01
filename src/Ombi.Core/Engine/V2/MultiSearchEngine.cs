@@ -66,38 +66,34 @@ namespace Ombi.Core.Engine.V2
                         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         foreach (var item in searchResults)
                         {
-                            if (item?.artist != null && !string.IsNullOrEmpty(item.artist.foreignArtistId))
+                            if (item?.artist != null && !string.IsNullOrEmpty(item.artist.foreignArtistId)
+                                && seen.Add("artist:" + item.artist.foreignArtistId))
                             {
-                                if (seen.Add("artist:" + item.artist.foreignArtistId))
+                                model.Add(new MultiSearchResult
                                 {
-                                    model.Add(new MultiSearchResult
-                                    {
-                                        MediaType = "Artist",
-                                        Title = item.artist.artistName,
-                                        Id = item.artist.foreignArtistId,
-                                        Poster = LidarrImageHelper.GetImageUrl("artist", item.artist.id, item.artist.images, "poster"),
-                                        Overview = item.artist.overview
-                                    });
-                                }
+                                    MediaType = "Artist",
+                                    Title = item.artist.artistName,
+                                    Id = item.artist.foreignArtistId,
+                                    Poster = LidarrImageHelper.GetImageUrl("artist", item.artist.id, item.artist.images, "poster"),
+                                    Overview = item.artist.overview
+                                });
                             }
 
-                            if (item?.album != null && !string.IsNullOrEmpty(item.album.foreignAlbumId))
+                            if (item?.album != null && !string.IsNullOrEmpty(item.album.foreignAlbumId)
+                                && seen.Add("album:" + item.album.foreignAlbumId))
                             {
-                                if (seen.Add("album:" + item.album.foreignAlbumId))
+                                var albumId = item.album.id ?? 0;
+                                var artistName = item.album.artist?.artistName;
+                                model.Add(new MultiSearchResult
                                 {
-                                    var albumId = item.album.id ?? 0;
-                                    var artistName = item.album.artist?.artistName;
-                                    model.Add(new MultiSearchResult
-                                    {
-                                        MediaType = "Album",
-                                        Title = item.album.title,
-                                        Id = item.album.foreignAlbumId,
-                                        Poster = LidarrImageHelper.GetAlbumCoverUrl(albumId, item.album.images, item.album.remoteCover),
-                                        Overview = !string.IsNullOrEmpty(item.album.overview) ? item.album.overview : artistName,
-                                        ArtistId = item.album.artist?.foreignArtistId,
-                                        ArtistName = artistName
-                                    });
-                                }
+                                    MediaType = "Album",
+                                    Title = item.album.title,
+                                    Id = item.album.foreignAlbumId,
+                                    Poster = LidarrImageHelper.GetAlbumCoverUrl(albumId, item.album.images, item.album.remoteCover),
+                                    Overview = !string.IsNullOrEmpty(item.album.overview) ? item.album.overview : artistName,
+                                    ArtistId = item.album.artist?.foreignArtistId,
+                                    ArtistName = artistName
+                                });
                             }
                         }
                     }
