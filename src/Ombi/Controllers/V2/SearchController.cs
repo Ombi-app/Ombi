@@ -63,7 +63,7 @@ namespace Ombi.Controllers.V2
 
         private const int MaxCoverImageBytes = 20 * 1024 * 1024;
 
-        private class LidarrCoverCacheEntry
+        private sealed class LidarrCoverCacheEntry
         {
             public byte[] Data { get; set; }
             public string ContentType { get; set; }
