@@ -115,65 +115,91 @@ namespace Ombi.Core.Engine
         public async Task<IEnumerable<SearchAlbumViewModel>> GetArtistAlbums(string foreignArtistId)
         {
             var settings = await GetSettings();
-            if (settings.Enabled && settings.SearchForMusicUsingLidarr)
+            if (IsLidarrOnly(settings))
             {
-                // Lidarr-only mode: never call api.lidarr.audio (GetAlbumsByArtist). Use the configured Lidarr instance only.
-                var artist = await _lidarrApi.GetArtistByForeignId(foreignArtistId, settings.ApiKey, settings.FullUri);
-                if (artist == null)
-                {
-                    return new List<SearchAlbumViewModel>();
-                }
-
-                List<AlbumLookup> albums;
-                if (artist.id > 0)
-                {
-                    var libraryAlbums = await _lidarrApi.GetAllAlbumsByArtistId(artist.id, settings.ApiKey, settings.FullUri);
-                    albums = (libraryAlbums ?? new List<AlbumResponse>())
-                        .Where(x => x != null)
-                        .Select(x => new AlbumLookup
-                        {
-                            id = x.id,
-                            title = x.title,
-                            foreignAlbumId = x.foreignAlbumId,
-                            albumType = x.albumType,
-                            releaseDate = x.releaseDate,
-                            artistId = x.artistId,
-                            monitored = x.monitored,
-                            ratings = x.ratings,
-                            genres = x.genres,
-                            images = x.images
-                        })
-                        .ToList();
-                }
-                else
-                {
-                    var lookedUp = await _lidarrApi.AlbumLookup(artist.artistName, settings.ApiKey, settings.FullUri);
-                    albums = (lookedUp ?? new List<AlbumLookup>())
-                        .Where(x => x?.artist != null && string.Equals(x.artist.foreignArtistId, foreignArtistId, StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-                }
-
-                var lidarrVm = new List<SearchAlbumViewModel>();
-                foreach (var album in albums.Where(x => !string.IsNullOrEmpty(x.albumType) && !x.albumType.Equals("Single", StringComparison.InvariantCultureIgnoreCase)))
-                {
-                    var item = await MapIntoAlbumVm(album, settings);
-                    if (string.IsNullOrEmpty(item.ArtistName))
-                    {
-                        item.ArtistName = artist.artistName;
-                    }
-                    if (string.IsNullOrEmpty(item.ForeignArtistId))
-                    {
-                        item.ForeignArtistId = artist.foreignArtistId;
-                    }
-                    lidarrVm.Add(item);
-                }
-                return lidarrVm;
+                return await GetLidarrOnlyArtistAlbums(foreignArtistId, settings);
             }
 
+            return await GetLegacyArtistAlbums(foreignArtistId, settings);
+        }
+
+        private async Task<IEnumerable<SearchAlbumViewModel>> GetLidarrOnlyArtistAlbums(string foreignArtistId, LidarrSettings settings)
+        {
+            // Lidarr-only mode: never call api.lidarr.audio (GetAlbumsByArtist). Use the configured Lidarr instance only.
+            var artist = await _lidarrApi.GetArtistByForeignId(foreignArtistId, settings.ApiKey, settings.FullUri);
+            if (artist == null)
+            {
+                return new List<SearchAlbumViewModel>();
+            }
+
+            var albums = await GetLidarrArtistAlbums(artist, foreignArtistId, settings);
+            var lidarrVm = new List<SearchAlbumViewModel>();
+            foreach (var album in albums.Where(IsAlbumType))
+            {
+                lidarrVm.Add(await MapLidarrAlbum(album, artist, settings));
+            }
+            return lidarrVm;
+        }
+
+        private async Task<List<AlbumLookup>> GetLidarrArtistAlbums(ArtistResult artist, string foreignArtistId, LidarrSettings settings)
+        {
+            if (artist.id > 0)
+            {
+                var libraryAlbums = await _lidarrApi.GetAllAlbumsByArtistId(artist.id, settings.ApiKey, settings.FullUri);
+                return (libraryAlbums ?? new List<AlbumResponse>())
+                    .Where(x => x != null)
+                    .Select(MapLibraryAlbumToLookup)
+                    .ToList();
+            }
+
+            var lookedUp = await _lidarrApi.AlbumLookup(artist.artistName, settings.ApiKey, settings.FullUri);
+            return (lookedUp ?? new List<AlbumLookup>())
+                .Where(x => x?.artist != null && string.Equals(x.artist.foreignArtistId, foreignArtistId, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        private static AlbumLookup MapLibraryAlbumToLookup(AlbumResponse album)
+        {
+            return new AlbumLookup
+            {
+                id = album.id,
+                title = album.title,
+                foreignAlbumId = album.foreignAlbumId,
+                albumType = album.albumType,
+                releaseDate = album.releaseDate,
+                artistId = album.artistId,
+                monitored = album.monitored,
+                ratings = album.ratings,
+                genres = album.genres,
+                images = album.images
+            };
+        }
+
+        private static bool IsAlbumType(AlbumLookup album)
+        {
+            return !string.IsNullOrEmpty(album?.albumType)
+                && !album.albumType.Equals("Single", StringComparison.InvariantCultureIgnoreCase);
+        }
+
+        private async Task<SearchAlbumViewModel> MapLidarrAlbum(AlbumLookup album, ArtistResult artist, LidarrSettings settings)
+        {
+            var item = await MapIntoAlbumVm(album, settings);
+            if (string.IsNullOrEmpty(item.ArtistName))
+            {
+                item.ArtistName = artist.artistName;
+            }
+            if (string.IsNullOrEmpty(item.ForeignArtistId))
+            {
+                item.ForeignArtistId = artist.foreignArtistId;
+            }
+            return item;
+        }
+
+        private async Task<IEnumerable<SearchAlbumViewModel>> GetLegacyArtistAlbums(string foreignArtistId, LidarrSettings settings)
+        {
             var result = await _lidarrApi.GetAlbumsByArtist(foreignArtistId);
             // We do not want any Singles (This will include EP's)
-            var albumsOnly =
-                result.Albums.Where(x => !x.Type.Equals("Single", StringComparison.InvariantCultureIgnoreCase));
+            var albumsOnly = result.Albums.Where(x => !x.Type.Equals("Single", StringComparison.InvariantCultureIgnoreCase));
             var vm = new List<SearchAlbumViewModel>();
             foreach (var album in albumsOnly)
             {
