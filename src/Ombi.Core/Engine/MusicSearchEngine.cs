@@ -248,9 +248,9 @@ namespace Ombi.Core.Engine
                 vm.Banner = LidarrImageHelper.GetImageUrl("artist", a.id, a.images, "banner");
                 vm.Logo = LidarrImageHelper.GetImageUrl("artist", a.id, a.images, "clearlogo", "logo");
             }
-            else if (poster == null)
+            else
             {
-                vm.Poster = a.remotePoster;
+                vm.Poster = poster?.url ?? a.remotePoster;
             }
 
 
