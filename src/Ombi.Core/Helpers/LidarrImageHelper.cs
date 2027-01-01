@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Ombi.Api.External.ExternalApis.Lidarr.Models;
 
@@ -143,18 +144,8 @@ namespace Ombi.Core.Helpers
                 return images;
             }
 
-            var ordered = new List<Image>();
-            foreach (var coverType in coverTypes)
-            {
-                foreach (var image in images)
-                {
-                    if (image != null && string.Equals(image.coverType, coverType, StringComparison.OrdinalIgnoreCase))
-                    {
-                        ordered.Add(image);
-                    }
-                }
-            }
-            return ordered;
+            return coverTypes.SelectMany(coverType =>
+                images.Where(image => image != null && string.Equals(image.coverType, coverType, StringComparison.OrdinalIgnoreCase)));
         }
     }
 }
