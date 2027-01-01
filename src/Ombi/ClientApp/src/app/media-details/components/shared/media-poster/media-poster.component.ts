@@ -6,6 +6,7 @@ import { ImageComponent } from "../../../../components";
     standalone: true,
     selector: "media-poster",
     templateUrl: "./media-poster.component.html",
+    styleUrls: ["./media-poster.component.scss"],
     imports: [
         CommonModule,
         ImageComponent
