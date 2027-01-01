@@ -293,6 +293,7 @@ namespace Ombi.Core.Engine
                 ReleaseDate = a.releaseDate,
                 Title = a.title,
                 Disk = a.images?.FirstOrDefault(x => string.Equals(x.coverType, "disc", StringComparison.OrdinalIgnoreCase))?.url?.ToHttpsUrl(),
+                AlbumType = a.albumType,
                 Genres = a.genres
             };
             if (!IsLidarrOnly(settings) && a.artistId > 0)
@@ -342,6 +343,7 @@ namespace Ombi.Core.Engine
                 Rating = fullAlbum.ratings?.value ?? 0m,
                 ReleaseDate = fullAlbum.releaseDate,
                 Title = a.Title,
+                AlbumType = fullAlbum.albumType,
                 Disk = fullAlbum.images?.FirstOrDefault(x => x.coverType.Equals("disc"))?.url,
                 ForeignArtistId = artistId,
                 ArtistName = artistName,
