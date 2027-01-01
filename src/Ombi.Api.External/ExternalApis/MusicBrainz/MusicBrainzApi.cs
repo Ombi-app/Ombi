@@ -55,6 +55,8 @@ namespace Ombi.Api.External.ExternalApis.MusicBrainz
 
         public async Task<ReleaseGroupArt> GetCoverArtForReleaseGroup(string musicBrainzId, CancellationToken token)
         {
+            // Despite the MusicBrainzApi name, this method fetches cover art from the Cover Art Archive (coverartarchive.org),
+            // not from the MusicBrainz API.
             var request = new Request($"release-group/{musicBrainzId}", "http://coverartarchive.org", HttpMethod.Get);
             var result = await _api.Request(request, token);
             if (result.IsSuccessStatusCode)

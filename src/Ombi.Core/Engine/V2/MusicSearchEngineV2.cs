@@ -68,6 +68,12 @@ namespace Ombi.Core.Engine.V2
                     Monitored = lidarrAlbum.monitored
                 };
 
+                if (string.IsNullOrEmpty(lidarrRelease.Image))
+                {
+                    var caaArt = await GetCoverArtArchiveReleaseGroupArt(albumId, CancellationToken.None);
+                    lidarrRelease.Image = caaArt?.Image;
+                }
+
                 await RunSearchRules(lidarrRelease);
                 return lidarrRelease;
             }
@@ -159,10 +165,19 @@ namespace Ombi.Core.Engine.V2
             var lidarrSettings = await GetLidarrSettings();
             if (IsLidarrOnlySearch(lidarrSettings))
             {
-                // Never fall back to Cover Art Archive when searching via Lidarr.
-                return await GetLidarrReleaseGroupArt(musicBrainzId, lidarrSettings);
+                var lidarrArt = await GetLidarrReleaseGroupArt(musicBrainzId, lidarrSettings);
+                if (!string.IsNullOrEmpty(lidarrArt?.Image))
+                {
+                    return lidarrArt;
+                }
+                // Fall back to Cover Art Archive when Lidarr has no local/remote cover.
             }
 
+            return await GetCoverArtArchiveReleaseGroupArt(musicBrainzId, token);
+        }
+
+        private async Task<AlbumArt> GetCoverArtArchiveReleaseGroupArt(string musicBrainzId, CancellationToken token)
+        {
             var art = await _musicBrainzApi.GetCoverArtForReleaseGroup(musicBrainzId, token);
             if (art?.images == null)
             {
