@@ -75,15 +75,33 @@ export class DiscoverCardComponent implements OnInit {
     }
 
     public async getAlbumInformation() {
-        this.requestable = !this.result.isArtistResult;
-        this.fullyLoaded = true;
-
         if (!this.result.isArtistResult) {
-            // Album cards already have title, overview and cover (or placeholder) from search.
+            this.searchService.getAlbum(this.result.id.toString()).subscribe({
+                next: x => {
+                    if (x) {
+                        this.result.requested = x.requested;
+                        this.result.approved = x.approved;
+                        this.result.available = x.available || x.fullyAvailable;
+                        if (x.title) {
+                            this.result.title = x.title;
+                        }
+                        if (x.image) {
+                            this.result.posterPath = x.image;
+                        }
+                    }
+                    this.requestable = !this.result.available && !this.result.approved && !this.result.requested;
+                    this.fullyLoaded = true;
+                },
+                error: () => {
+                    this.requestable = !this.result.isArtistResult;
+                    this.fullyLoaded = true;
+                }
+            });
             return;
         }
 
         // Artist card: refresh details via Ombi, never querying release-group art with an artist MBID.
+        this.requestable = false;
         this.searchService.getArtistInformation(this.result.id.toString()).subscribe({
             next: x => {
                 if (x) {
