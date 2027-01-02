@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -56,6 +57,10 @@ namespace Ombi.Tests
                 _lidarrApi.Object,
                 _cacheService,
                 new Mock<ILogger<SearchController>>().Object);
+            _controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext()
+            };
         }
 
         private static HttpResponseMessage BuildResponse(HttpStatusCode statusCode, string contentType, params byte[] bytes)
