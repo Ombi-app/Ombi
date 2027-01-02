@@ -229,11 +229,10 @@ jobs:
       run: sleep 20
 
     - name: Cypress Tests (smoke)
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@v6
       with:
         record: true
         browser: chrome
-        headless: true
         working-directory: tests
         spec: "cypress/features/01-wizard/wizard.feature,cypress/features/login/login.feature,cypress/tests/login/login.spec.ts"
         wait-on: http://localhost:3577/
@@ -243,11 +242,10 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Cypress Tests - All other tests
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@v6
       with:
         record: true
         browser: chrome
-        headless: true
         working-directory: tests
         wait-on: http://localhost:3577/
         wait-on-timeout: 600
