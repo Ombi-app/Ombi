@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using MockQueryable.Moq;
 using NUnit.Framework;
+using Ombi.Attributes;
 using Ombi.Controllers.V1;
 using Ombi.Core;
 using Ombi.Helpers;
@@ -65,6 +66,15 @@ namespace Ombi.Tests
                     User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, "admin") }))
                 }
             };
+        }
+
+        [Test]
+        public void UpdateStatus_UsesSameRoleAsOtherManagementActions()
+        {
+            var attribute = typeof(IssuesController).GetMethod(nameof(IssuesController.UpdateStatus))
+                .GetCustomAttributes(typeof(PowerUserAttribute), false);
+
+            Assert.That(attribute, Is.Not.Empty);
         }
 
         [Test]
