@@ -143,7 +143,7 @@ namespace Ombi.Core.Tests.Engine.V2
 
             var nonLibAlbum = result.Single(x => x.Id == "non-lib-album");
             Assert.That(nonLibAlbum.MediaType, Is.EqualTo("Album"));
-            Assert.That(nonLibAlbum.Poster, Is.Null, "Must not emit remoteCover or MediaCoverProxy URLs");
+            Assert.That(nonLibAlbum.Poster, Is.EqualTo("https://images.lidarr.audio/cache/abc.jpg"), "Should fall back to images.lidarr.audio when no local cover exists");
             Assert.That(nonLibAlbum.ArtistId, Is.EqualTo("other-artist-mbid"));
 
             _musicApi.Verify(x => x.SearchArtist(It.IsAny<string>()), Times.Never);
