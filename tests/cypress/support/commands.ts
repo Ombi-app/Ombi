@@ -8,6 +8,7 @@ import 'cypress-wait-until';
 declare global {
   namespace Cypress {
     interface Chainable {
+      ensureSetup(): Chainable<void>;
       landingSettings(enabled: boolean): Chainable<void>;
       loginWithCreds(username: string, password: string): Chainable<void>;
       login(): Chainable<void>;
@@ -25,6 +26,54 @@ declare global {
     }
   }
 }
+
+// Idempotently make sure Ombi has finished its first-run setup (i.e. the admin
+// user exists and the wizard is marked complete). Historically every spec
+// depended on the wizard feature having been run first via the UI - if that run
+// failed or was skipped, the whole suite cascaded into failures because the app
+// stayed on the wizard page. This command talks directly to the wizard API
+// (the same endpoint the UI calls) so any spec can guarantee a usable app on its
+// own, regardless of execution order.
+//
+// The endpoint is only available during setup, so calling it repeatedly is safe:
+// once setup is complete it returns a 401, and we check the admin can log in.
+Cypress.Commands.add('ensureSetup', () => {
+  const username = Cypress.env('username');
+  const password = Cypress.env('password');
+  expect(username, 'Cypress env "username" must be set for ensureSetup')
+    .to.be.a('string').and.not.be.empty;
+  expect(password, 'Cypress env "password" must be set for ensureSetup')
+    .to.be.a('string').and.not.be.empty;
+
+  cy.request({
+    method: 'POST',
+    url: '/api/v1/Identity/Wizard',
+    body: { username, password, usePlexAdminAccount: false },
+    failOnStatusCode: false,
+  }).then((resp) => {
+    if (resp.status === 401) {
+      // Setup is already complete, make sure it was done with the expected user.
+      cy.request({
+        method: 'POST',
+        url: '/api/v1/token',
+        body: { username, password },
+        failOnStatusCode: false,
+      }).its('status', { log: false }).should('equal', 200);
+      return;
+    }
+
+    expect(resp.status, 'wizard endpoint should respond 200').to.equal(200);
+
+    // SaveWizardResult => { result: boolean, errors: string[] }.
+    // Setup is not complete if the admin was not created, so fail here rather
+    // than letting every later test time out.
+    const errors: string[] = resp.body?.errors ?? [];
+    expect(
+      resp.body?.result,
+      `wizard setup should succeed: ${JSON.stringify(errors)}`
+    ).to.equal(true);
+  });
+});
 
 // Enhanced landing page settings command
 Cypress.Commands.add("landingSettings", (enabled: boolean) => {

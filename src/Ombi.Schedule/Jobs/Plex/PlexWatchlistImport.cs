@@ -489,6 +489,15 @@ namespace Ombi.Schedule.Jobs.Plex
 
         private const int MaxWatchlistPages = 200;
 
+        // A history row must be continuously absent from a complete watchlist snapshot for at
+        // least this long before it is pruned. Pruning is what lets a title be re-requested,
+        // so debouncing it means a single flaky/ambiguous community-API or TMDB-resolution run
+        // can't wipe a still-watchlisted title and re-monitor/re-grab content the user has
+        // intentionally removed (issue #5427). Titles still on the watchlist have their
+        // LastSeenAt refreshed every run, so a genuinely-removed title is only pruned after it
+        // has been gone for this whole window.
+        private static readonly TimeSpan WatchlistHistoryRetentionGrace = TimeSpan.FromDays(7);
+
         private async Task<bool> ImportWatchlistForUser(string adminToken, PlexCommunityUser plexUser, OmbiUser user, bool monitorAll, CancellationToken ct)
         {
             string cursor = null;
@@ -497,6 +506,15 @@ namespace Ombi.Schedule.Jobs.Plex
             var seenCursors = new HashSet<string>();
             var pageCount = 0;
 
+            // Tracks whether we obtained a complete, trustworthy snapshot of the watchlist
+            // this run. Only an authoritative snapshot may be used to prune history: if any
+            // page bailed out, an item couldn't be resolved to a TMDB id, or the run was
+            // cancelled, the set of "current" ids is partial and pruning against it would
+            // delete history rows for titles that are still watchlisted. Those titles would
+            // then look brand-new on the next run and be re-requested, re-monitoring and
+            // re-grabbing content the user has intentionally removed (issue #5427).
+            var snapshotComplete = true;
+
             do
             {
                 pageCount++;
@@ -504,12 +522,14 @@ namespace Ombi.Schedule.Jobs.Plex
                 {
                     _logger.LogWarning("Watchlist for '{User}' exceeded {Max} pages; stopping to avoid an infinite loop",
                         plexUser.username, MaxWatchlistPages);
+                    snapshotComplete = false;
                     break;
                 }
                 if (!string.IsNullOrEmpty(cursor) && !seenCursors.Add(cursor))
                 {
                     _logger.LogWarning("Plex community API returned a repeated pagination cursor for '{User}'; stopping",
                         plexUser.username);
+                    snapshotComplete = false;
                     break;
                 }
 
@@ -524,7 +544,13 @@ namespace Ombi.Schedule.Jobs.Plex
                 var nodes = watchlist?.nodes ?? new List<PlexCommunityWatchlistNode>();
                 foreach (var node in nodes)
                 {
-                    if (string.IsNullOrWhiteSpace(node.id)) continue;
+                    if (string.IsNullOrWhiteSpace(node.id))
+                    {
+                        // A node we can't even identify means this page wasn't fully accounted
+                        // for, so the snapshot isn't authoritative and must not drive pruning.
+                        snapshotComplete = false;
+                        continue;
+                    }
 
                     var ids = await ResolveProviderIds(adminToken, node, ct);
                     if (!ids.TheMovieDb.HasValue())
@@ -533,6 +559,9 @@ namespace Ombi.Schedule.Jobs.Plex
                         if (string.IsNullOrEmpty(alt))
                         {
                             _logger.LogWarning($"No TheMovieDb Id found for {node.title} for user {user.UserName}, skipping");
+                            // We can't confirm this title's identity this run, so the snapshot
+                            // is incomplete and must not be used to prune history.
+                            snapshotComplete = false;
                             continue;
                         }
                         ids.TheMovieDb = alt;
@@ -546,17 +575,70 @@ namespace Ombi.Schedule.Jobs.Plex
             }
             while (!string.IsNullOrEmpty(cursor) && !ct.IsCancellationRequested);
 
-            // Always purge history for items no longer on the user's Plex watchlist
-            // (including when the watchlist has been fully cleared).
+            if (ct.IsCancellationRequested)
+            {
+                snapshotComplete = false;
+            }
+
             var historyEntries = await _watchlistRepo.GetAll().Where(x => x.UserId == user.Id).ToListAsync(ct);
             var existingTmdbIds = new HashSet<string>(historyEntries.Select(h => h.TmdbId));
+
+            // Refresh the "last seen" marker for every history row whose title we resolved on
+            // the watchlist this run. We do this even on an incomplete snapshot — a title we
+            // actually resolved was definitely seen — so a long-standing title stays fresh and
+            // can never become eligible for pruning just because some other title failed to
+            // resolve. This is what the grace-window pruning below debounces against (#5427).
+            var now = DateTime.UtcNow;
+            var refreshed = false;
             foreach (var entry in historyEntries)
             {
-                if (!currentWatchlistTmdbIds.Contains(entry.TmdbId))
+                if (currentWatchlistTmdbIds.Contains(entry.TmdbId))
                 {
-                    _logger.LogDebug($"Removing old history entry for TMDB ID {entry.TmdbId} (no longer in Plex watchlist for {user.UserName})");
+                    entry.LastSeenAt = now;
+                    refreshed = true;
+                }
+            }
+            if (refreshed)
+            {
+                await _watchlistRepo.SaveChangesAsync();
+            }
+
+            // Purge history for titles no longer on the user's watchlist, but only when we
+            // have a complete snapshot AND it actually resolved at least one title. An empty
+            // or partial result is far more likely to be a transient community-API hiccup
+            // than a genuinely cleared watchlist; pruning against it would re-request titles
+            // the user already has (issue #5427). On top of that, we only prune a row once it
+            // has been continuously absent for the whole grace window, so a one-off bad run
+            // (e.g. an ambiguous TMDB resolution) can't wipe a still-watchlisted title and
+            // re-monitor episodes the user has intentionally removed. A stale history row is
+            // harmless — it just stops that title being re-requested — so we err on keeping it.
+            if (snapshotComplete && currentWatchlistTmdbIds.Count > 0)
+            {
+                var pruneIfNotSeenSince = now - WatchlistHistoryRetentionGrace;
+                foreach (var entry in historyEntries)
+                {
+                    if (currentWatchlistTmdbIds.Contains(entry.TmdbId)) continue;
+                    // Never prune a row that has been confirmed on the watchlist within the
+                    // grace window, nor a legacy row that predates last-seen tracking (null) —
+                    // we can't prove it's genuinely gone, so we keep it.
+                    if (!entry.LastSeenAt.HasValue)
+                    {
+                        continue;
+                    }
+
+                    var lastSeenAtUtc = DateTime.SpecifyKind(entry.LastSeenAt.Value, DateTimeKind.Utc);
+                    if (lastSeenAtUtc > pruneIfNotSeenSince)
+                    {
+                        continue;
+                    }
+                    _logger.LogDebug("Removing old history entry for TMDB ID {TmdbId} (absent from Plex watchlist for {Username} since {LastSeenAt:u})",
+                        entry.TmdbId, user.UserName, lastSeenAtUtc);
                     await _watchlistRepo.Delete(entry);
                 }
+            }
+            else if (historyEntries.Count > 0)
+            {
+                _logger.LogWarning("Skipping watchlist history cleanup for '{User}' because this sync did not return a complete watchlist snapshot; existing history is preserved and will be re-checked next run", user.UserName);
             }
 
             foreach (var (node, ids) in pendingItems)
@@ -687,10 +769,12 @@ namespace Ombi.Schedule.Jobs.Plex
 
         private async Task AddToHistory(int theMovieDbId, string userId)
         {
+            var now = DateTime.UtcNow;
             var history = new PlexWatchlistHistory
             {
                 TmdbId = theMovieDbId.ToString(),
-                AddedAt = DateTime.UtcNow,
+                AddedAt = now,
+                LastSeenAt = now,
                 UserId = userId,
             };
             await _watchlistRepo.Add(history);

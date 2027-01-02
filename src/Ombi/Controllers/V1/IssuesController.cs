@@ -314,6 +314,7 @@ namespace Ombi.Controllers.V1
         }
 
         [HttpPost("status")]
+        [PowerUser]
         public async Task<bool> UpdateStatus([FromBody] IssueStateViewModel model)
         {
             var username = User.Identity.Name.ToUpper();

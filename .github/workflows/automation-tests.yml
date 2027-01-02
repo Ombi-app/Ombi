@@ -75,18 +75,18 @@ jobs:
     name: "E2E Tests (${{ matrix.db }} - ${{ matrix.test_scope }})"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
       with:
         dotnet-version: 8.0.x
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version: '20'
 
-    - uses: actions/cache@v4
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           '**/node_modules'
@@ -94,10 +94,10 @@ jobs:
         key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
 
     - name: Install Frontend Deps
-      run: yarn --cwd ./src/Ombi/ClientApp install
+      run: yarn --cwd ./src/Ombi/ClientApp install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Install Test Dependencies
-      run: yarn --cwd ./tests install
+      run: yarn --cwd ./tests install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Start Frontend
       run: |
@@ -140,11 +140,10 @@ jobs:
 
     - name: Cypress Tests (full suite)
       if: matrix.cypress_spec == ''
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
-        browser: chrome
-        headless: true
+        browser: electron
         working-directory: tests
         wait-on: http://localhost:3577/
         wait-on-timeout: 600
@@ -155,11 +154,10 @@ jobs:
 
     - name: Cypress Tests (smoke)
       if: matrix.cypress_spec != ''
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
-        browser: chrome
-        headless: true
+        browser: electron
         working-directory: tests
         spec: ${{ matrix.cypress_spec }}
         wait-on: http://localhost:3577/
@@ -184,18 +182,18 @@ jobs:
     name: "E2E Tests (sqlite - smoke)"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
       with:
         dotnet-version: 8.0.x
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version: '20'
 
-    - uses: actions/cache@v4
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           '**/node_modules'
@@ -203,10 +201,10 @@ jobs:
         key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
 
     - name: Install Frontend Deps
-      run: yarn --cwd ./src/Ombi/ClientApp install
+      run: yarn --cwd ./src/Ombi/ClientApp install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Install Test Dependencies
-      run: yarn --cwd ./tests install
+      run: yarn --cwd ./tests install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Start Frontend
       run: |
@@ -229,26 +227,23 @@ jobs:
       run: sleep 20
 
     - name: Cypress Tests (smoke)
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
-        browser: chrome
-        headless: true
+        browser: electron
         working-directory: tests
         spec: "cypress/features/01-wizard/wizard.feature,cypress/features/login/login.feature,cypress/tests/login/login.spec.ts"
         wait-on: http://localhost:3577/
         wait-on-timeout: 600
-        spec: cypress/features/01-wizard/wizard.feature
       env:
         CYPRESS_RECORD_KEY: ${{ secrets.CYPRESS_RECORD_KEY }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Cypress Tests - All other tests
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
-        browser: chrome
-        headless: true
+        browser: electron
         working-directory: tests
         wait-on: http://localhost:3577/
         wait-on-timeout: 600

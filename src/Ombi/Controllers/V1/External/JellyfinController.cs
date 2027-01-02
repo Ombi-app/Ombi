@@ -37,6 +37,7 @@ namespace Ombi.Controllers.V1.External
         /// <returns></returns>
         [HttpPost]
         [AllowAnonymous]
+        [ServiceFilter(typeof(WizardActionFilter))]
         public async Task<JellyfinSettings> SignIn([FromBody] JellyfinSettings request)
         {
             // Check if settings exist since we allow anon...
