@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -67,7 +69,7 @@ namespace Ombi
 
             var um = context.RequestServices.GetService<OmbiUserManager>();
             var user = await um.Users.FirstOrDefaultAsync(x => x.UserAccessToken == key);
-            if (user == null)
+            if (user == null || !KeysMatch(user.UserAccessToken, key))
             {
                 context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
                 await context.Response.WriteAsync("Invalid User Access Token");
@@ -89,7 +91,8 @@ namespace Ombi
         {
             var repo = context.RequestServices.GetService<ISettingsService<OmbiSettings>>();
             var ombiSettings = await repo.GetSettingsAsync();
-            var valid = ombiSettings.ApiKey.Equals(key, StringComparison.CurrentCultureIgnoreCase);
+            // The API key is not case sensitive
+            var valid = KeysMatch(ombiSettings.ApiKey?.ToLowerInvariant(), key?.ToLowerInvariant());
             if (!valid)
             {
                 context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
@@ -132,6 +135,18 @@ namespace Ombi
 
                 await next.Invoke(context);
             }
+        }
+
+        private static bool KeysMatch(string expected, string actual)
+        {
+            if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(actual))
+            {
+                return false;
+            }
+
+            return CryptographicOperations.FixedTimeEquals(
+                SHA256.HashData(Encoding.UTF8.GetBytes(expected)),
+                SHA256.HashData(Encoding.UTF8.GetBytes(actual)));
         }
 
         private void UseApiUser(HttpContext context)
