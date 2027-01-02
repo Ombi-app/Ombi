@@ -65,20 +65,13 @@ Cypress.Commands.add('ensureSetup', () => {
     expect(resp.status, 'wizard endpoint should respond 200').to.equal(200);
 
     // SaveWizardResult => { result: boolean, errors: string[] }.
-    //  - result === true  : admin was created (first run).
-    //  - result === false : only acceptable when the admin already exists,
-    //                       which is the idempotent re-run case. Any other
-    //                       failure (e.g. bad credentials) must fail loudly here
-    //                       rather than letting every later test time out.
-    const result = resp.body?.result;
-    if (result !== true) {
-      const errors: string[] = resp.body?.errors ?? [];
-      const alreadySetUp = errors.some((e) => /existing user/i.test(e));
-      expect(
-        alreadySetUp,
-        `unexpected wizard setup failure: ${JSON.stringify(errors)}`
-      ).to.be.true;
-    }
+    // Setup is not complete if the admin was not created, so fail here rather
+    // than letting every later test time out.
+    const errors: string[] = resp.body?.errors ?? [];
+    expect(
+      resp.body?.result,
+      `wizard setup should succeed: ${JSON.stringify(errors)}`
+    ).to.equal(true);
   });
 });
 
