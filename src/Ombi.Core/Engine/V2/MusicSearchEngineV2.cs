@@ -70,8 +70,15 @@ namespace Ombi.Core.Engine.V2
 
                 if (string.IsNullOrEmpty(lidarrRelease.Image))
                 {
-                    var caaArt = await GetCoverArtArchiveReleaseGroupArt(albumId, CancellationToken.None);
-                    lidarrRelease.Image = caaArt?.Image;
+                    try
+                    {
+                        var caaArt = await GetCoverArtArchiveReleaseGroupArt(albumId, CancellationToken.None);
+                        lidarrRelease.Image = caaArt?.Image;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogWarning(ex, "Unable to retrieve Cover Art Archive image for album");
+                    }
                 }
 
                 await RunSearchRules(lidarrRelease);
