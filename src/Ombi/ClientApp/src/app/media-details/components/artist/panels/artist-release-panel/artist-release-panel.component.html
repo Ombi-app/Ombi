@@ -11,7 +11,7 @@
           <mat-card-content>
             <div class="row card-spacer">
 
-              <div class="col-md-2 album-poster" *ngFor="let r of albums">
+              <div class="col-6 col-md-2 album-poster" *ngFor="let r of albums">
                 <div class="sidebar affixable affix-top preview-poster">
                   <div class="poster" [class.monitored]="r.monitored || r.requested" [class.available]="r.available" [class.selected]="r.selected">
                       <img class="real grow" matTooltip="{{r.title}}" (click)="selectAlbum(r)"
