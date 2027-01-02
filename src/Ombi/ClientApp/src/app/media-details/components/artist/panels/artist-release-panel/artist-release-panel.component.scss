@@ -16,3 +16,10 @@
     .album-poster {
         margin-bottom: 5%;;
     }
+
+    .poster img.real.grow {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+    }

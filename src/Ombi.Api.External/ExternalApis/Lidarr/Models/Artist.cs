@@ -4,9 +4,11 @@ namespace Ombi.Api.External.ExternalApis.Lidarr.Models
 {
     public class Artist
     {
+        public int id { get; set; }
         public string status { get; set; }
         public bool ended { get; set; }
         public string artistName { get; set; }
+        public string overview { get; set; }
         public string foreignArtistId { get; set; }
         public int tadbId { get; set; }
         public int discogsId { get; set; }

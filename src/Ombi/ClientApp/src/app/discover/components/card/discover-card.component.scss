@@ -47,6 +47,7 @@
     text-decoration: none;
     color: #fff;
     line-height: 0;
+    position: relative;
 
     &:hover,
     &:focus {
@@ -266,3 +267,27 @@
     }
 }
 
+
+.card-caption {
+    padding: 8px 8px 10px;
+    line-height: 1.2;
+    min-height: 44px;
+}
+
+.card-title-text {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.card-subtitle-text {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.68);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

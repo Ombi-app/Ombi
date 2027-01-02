@@ -210,5 +210,250 @@ namespace Ombi.Core.Tests.Engine.V2
             Assert.That(result.Logo, Is.EqualTo("logoUrl"));
             Assert.That(result.FanArt, Is.EqualTo("fanartUrl"));
         }
+
+        private void UseLidarrOnlySettings()
+        {
+            _lidarrSettings.Setup(x => x.GetSettingsAsync()).ReturnsAsync(new LidarrSettings
+            {
+                Enabled = true,
+                SearchForMusicUsingLidarr = true,
+                ApiKey = "lidarr-key",
+                Ip = "192.168.1.50",
+                Port = 8686
+            });
+        }
+
+        [Test]
+        public async Task LidarrOnly_GetArtistInformation_LibraryArtist_UsesOnlyLidarr()
+        {
+            UseLidarrOnlySettings();
+            _lidarrApi.Setup(x => x.GetArtistByForeignId("pj-mbid", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ArtistResult
+                {
+                    id = 483,
+                    artistName = "Pearl Jam",
+                    artistType = "Group",
+                    overview = "Bio from Lidarr",
+                    images = new[]
+                    {
+                        new Image { coverType = "poster", url = "/MediaCover/483/poster.jpg?lastWrite=123" },
+                        new Image { coverType = "clearlogo", url = "/MediaCover/483/clearlogo.png?lastWrite=456" },
+                        new Image { coverType = "banner", url = "/MediaCoverProxy/abc123/banner.jpg" },
+                        new Image { coverType = "fanart", url = "/MediaCover/483/fanart.jpg" }
+                    },
+                    links = new[]
+                    {
+                        new Link { name = "spotify", url = "https://open.spotify.com/artist/1" },
+                        new Link { name = "discogs", url = "http://discogs.com/artist/1" }
+                    }
+                });
+
+            _lidarrApi.Setup(x => x.GetAllAlbumsByArtistId(483, It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(new List<AlbumResponse>
+                {
+                    new AlbumResponse
+                    {
+                        id = 4674,
+                        foreignAlbumId = "ten-mbid",
+                        title = "Ten",
+                        albumType = "Album",
+                        releaseDate = new DateTime(1991, 8, 27),
+                        monitored = true,
+                        statistics = new Statistics { percentOfTracks = 100 },
+                        images = new[]
+                        {
+                            new Image { coverType = "cover", url = "/MediaCover/Albums/4674/cover.jpg?lastWrite=123" }
+                        }
+                    },
+                    new AlbumResponse
+                    {
+                        id = 749,
+                        foreignAlbumId = "vitalogy-mbid",
+                        title = "Vitalogy",
+                        albumType = "Album",
+                        releaseDate = new DateTime(1994, 11, 22),
+                        monitored = false,
+                        images = new[]
+                        {
+                            new Image { coverType = "cover", url = "/MediaCoverProxy/zzz/front-500" }
+                        }
+                    }
+                });
+
+            var result = await _engine.GetArtistInformation("pj-mbid");
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Name, Is.EqualTo("Pearl Jam"));
+            Assert.That(result.Overview, Is.EqualTo("Bio from Lidarr"));
+            Assert.That(result.Poster, Is.EqualTo("api/v2/search/lidarr/image/artist/483/poster.jpg"));
+            Assert.That(result.Logo, Is.EqualTo("api/v2/search/lidarr/image/artist/483/clearlogo.png"));
+            Assert.That(result.FanArt, Is.EqualTo("api/v2/search/lidarr/image/artist/483/fanart.jpg"));
+            Assert.That(result.Banner, Is.Null, "MediaCoverProxy URL must never be emitted");
+            Assert.That(result.Links, Is.Not.Null);
+            Assert.That(result.Links.Spotify, Is.EqualTo("https://open.spotify.com/artist/1"));
+            Assert.That(result.Links.Discogs, Is.EqualTo("https://discogs.com/artist/1"));
+            Assert.That(result.ReleaseGroups, Has.Count.EqualTo(2));
+
+            var ten = result.ReleaseGroups.Single(x => x.Id == "ten-mbid");
+            Assert.That(ten.Image, Is.EqualTo("api/v2/search/lidarr/image/album/4674/cover.jpg"));
+            Assert.That(ten.ReleaseDate, Is.EqualTo("1991-08-27"));
+            Assert.That(ten.Monitored, Is.True);
+            Assert.That(ten.PercentOfTracks, Is.EqualTo(100));
+
+            var vitalogy = result.ReleaseGroups.Single(x => x.Id == "vitalogy-mbid");
+            Assert.That(vitalogy.Image, Is.Null, "Non-local cover proxy URLs must not be used");
+
+            _musicApi.Verify(x => x.GetArtistInformation(It.IsAny<string>()), Times.Never);
+            _musicApi.Verify(x => x.SearchArtist(It.IsAny<string>()), Times.Never);
+            _musicApi.Verify(x => x.GetCoverArtForReleaseGroup(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _lidarrApi.Verify(x => x.AlbumLookup(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Test]
+        public async Task LidarrOnly_GetArtistInformation_NonLibraryArtist_UsesBestEffortLidarrOnlyDiscography()
+        {
+            UseLidarrOnlySettings();
+            _lidarrApi.Setup(x => x.GetArtistByForeignId("ja-rule-mbid", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ArtistResult
+                {
+                    id = 0,
+                    artistName = "Ja Rule",
+                    artistType = "Person",
+                    images = new[] { new Image { coverType = "poster", url = "/MediaCoverProxy/hash/poster.jpg" } }
+                });
+
+            var album1 = new AlbumLookup
+            {
+                id = null,
+                foreignAlbumId = "alb-1",
+                title = "Mesmerize",
+                albumType = "Album",
+                releaseDate = new DateTime(2002, 1, 1),
+                remoteCover = "https://coverartarchive.org/release-group/alb-1/front-500",
+                images = new[] { new Image { coverType = "cover", url = "/MediaCoverProxy/hash/front-500" } },
+                artist = new Ombi.Api.External.ExternalApis.Lidarr.Models.Artist { foreignArtistId = "ja-rule-mbid", artistName = "Ja Rule" }
+            };
+            var otherArtistAlbum = new AlbumLookup
+            {
+                foreignAlbumId = "other-alb",
+                title = "Other",
+                artist = new Ombi.Api.External.ExternalApis.Lidarr.Models.Artist { foreignArtistId = "someone-else", artistName = "Other Artist" }
+            };
+            var album3 = new AlbumLookup
+            {
+                foreignAlbumId = "alb-3",
+                title = "Pain Is Love",
+                albumType = "Album",
+                releaseDate = new DateTime(2001, 10, 1),
+                artist = new Ombi.Api.External.ExternalApis.Lidarr.Models.Artist { foreignArtistId = "ja-rule-mbid", artistName = "Ja Rule" }
+            };
+
+            _lidarrApi.Setup(x => x.AlbumLookup("Ja Rule", It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(new List<AlbumLookup> { album1, otherArtistAlbum, album3 });
+
+            _lidarrApi.Setup(x => x.Search("Ja Rule", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<LidarrSearchResult>
+                {
+                    new LidarrSearchResult { album = album1 },
+                    new LidarrSearchResult
+                    {
+                        album = new AlbumLookup
+                        {
+                            foreignAlbumId = "alb-4",
+                            title = "Another Album",
+                            albumType = "Album",
+                            artist = new Ombi.Api.External.ExternalApis.Lidarr.Models.Artist { foreignArtistId = "ja-rule-mbid" }
+                        }
+                    }
+                });
+
+            var result = await _engine.GetArtistInformation("ja-rule-mbid");
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Name, Is.EqualTo("Ja Rule"));
+            Assert.That(result.Poster, Is.Null);
+            Assert.That(result.Links, Is.Not.Null);
+            Assert.That(result.ReleaseGroups.Select(x => x.Id), Is.EquivalentTo(new[] { "alb-1", "alb-3", "alb-4" }));
+            Assert.That(result.ReleaseGroups.All(x => x.Image == null), Is.True, "Non-library albums have no local covers");
+            Assert.That(result.ReleaseGroups.All(x => !x.Title.Contains("coverartarchive")), Is.True);
+
+            _lidarrApi.Verify(x => x.GetAllAlbumsByArtistId(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _musicApi.Verify(x => x.GetArtistInformation(It.IsAny<string>()), Times.Never);
+            _musicApi.Verify(x => x.SearchArtist(It.IsAny<string>()), Times.Never);
+        }
+
+        [Test]
+        public async Task LidarrOnly_GetArtistInformation_NullLidarrArtist_ReturnsEmptyModelWithoutMusicBrainz()
+        {
+            UseLidarrOnlySettings();
+            _lidarrApi.Setup(x => x.GetArtistByForeignId(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((ArtistResult)null);
+
+            var result = await _engine.GetArtistInformation("missing-mbid");
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Id, Is.EqualTo("missing-mbid"));
+            Assert.That(result.Links, Is.Not.Null);
+            Assert.That(result.ReleaseGroups, Is.Not.Null.And.Empty);
+            _musicApi.Verify(x => x.GetArtistInformation(It.IsAny<string>()), Times.Never);
+        }
+
+        [Test]
+        public async Task LidarrOnly_GetReleaseGroupArt_UsesLidarrFirstThenFallsBackToCoverArtArchive()
+        {
+            UseLidarrOnlySettings();
+            _lidarrApi.Setup(x => x.AlbumInformation("lib-album", It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(new AlbumByForeignId
+                {
+                    id = 4674,
+                    foreignAlbumId = "lib-album",
+                    images = new[] { new Image { coverType = "cover", url = "/MediaCover/Albums/4674/cover.jpg?lastWrite=1" } }
+                });
+            _lidarrApi.Setup(x => x.AlbumInformation("non-lib-album", It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync((AlbumByForeignId)null);
+            _musicApi.Setup(x => x.GetCoverArtForReleaseGroup("non-lib-album", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Ombi.Api.External.ExternalApis.MusicBrainz.Models.ReleaseGroupArt
+                {
+                    images = new[]
+                    {
+                        new Ombi.Api.External.ExternalApis.MusicBrainz.Models.Image
+                        {
+                            thumbnails = new Ombi.Api.External.ExternalApis.MusicBrainz.Models.Thumbnails { small = "http://coverartarchive.org/release-group/non-lib/front-250.jpg" }
+                        }
+                    }
+                });
+
+            var libArt = await _engine.GetReleaseGroupArt("lib-album", CancellationToken.None);
+            var nonLibArt = await _engine.GetReleaseGroupArt("non-lib-album", CancellationToken.None);
+
+            Assert.That(libArt.Image, Is.EqualTo("api/v2/search/lidarr/image/album/4674/cover.jpg"));
+            Assert.That(nonLibArt.Image, Is.EqualTo("https://coverartarchive.org/release-group/non-lib/front-250.jpg"));
+            _musicApi.Verify(x => x.GetCoverArtForReleaseGroup("lib-album", It.IsAny<CancellationToken>()), Times.Never);
+            _musicApi.Verify(x => x.GetCoverArtForReleaseGroup("non-lib-album", It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Test]
+        public async Task LidarrOnly_GetAlbum_UsesLidarrInsteadOfMusicBrainz()
+        {
+            UseLidarrOnlySettings();
+            _lidarrApi.Setup(x => x.GetAlbumByForeignId("ten-mbid", It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(new AlbumLookup
+                {
+                    id = 4674,
+                    foreignAlbumId = "ten-mbid",
+                    title = "Ten",
+                    albumType = "Album",
+                    releaseDate = new DateTime(1991, 8, 27),
+                    images = new[] { new Image { coverType = "cover", url = "/MediaCover/Albums/4674/cover.jpg" } }
+                });
+
+            var result = await _engine.GetAlbum("ten-mbid");
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Id, Is.EqualTo("ten-mbid"));
+            Assert.That(result.Title, Is.EqualTo("Ten"));
+            Assert.That(result.Image, Is.EqualTo("api/v2/search/lidarr/image/album/4674/cover.jpg"));
+            _musicApi.Verify(x => x.GetAlbumInformation(It.IsAny<string>()), Times.Never);
+        }
     }
 }

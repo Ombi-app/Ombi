@@ -31,11 +31,9 @@ export class ArtistReleasePanel implements OnChanges {
     }
 
     ngOnChanges(changes: SimpleChanges): void {
-        this.loadAlbums();
-    }
-
-    public ngOnInit() {
-        this.loadAlbums();
+        if (changes["releases"]) {
+            this.loadAlbums();
+        }
     }
 
     public selectAlbum(album: IReleaseGroups) {
@@ -46,15 +44,30 @@ export class ArtistReleasePanel implements OnChanges {
         this.onAlbumSelect.emit(album);
     }
 
+    public onImageError(album: IReleaseGroups): void {
+        album.image = null;
+    }
+
     private loadAlbums(): void {
         if (this.releases) {
             this.albums = this.releases.filter(x => x.releaseType === "Album");
             this.albums = this.albums.sort((a: IReleaseGroups, b: IReleaseGroups) =>  {
                 return this.getTime(new Date(b.releaseDate)) - this.getTime(new Date(a.releaseDate));
             });
-            
+
             this.albums.forEach(a => {
-                this.searchService.getReleaseGroupArt(a.id).subscribe(x => a.image = x.image);
+                if (!a.image) {
+                    this.searchService.getReleaseGroupArt(a.id).subscribe({
+                        next: x => {
+                            if (x?.image) {
+                                a.image = x.image;
+                            }
+                        },
+                        error: () => {
+                            // Keep placeholder when art is unavailable
+                        }
+                    });
+                }
             });
             this.albumLoad.emit(this.albums);
         }

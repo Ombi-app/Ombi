@@ -41,6 +41,8 @@ export interface IMultiSearchResult {
    title: string;
    poster: string;
    overview: string;
+   artistId?: string;
+   artistName?: string;
 }
 
 export interface ILanguageRefine {

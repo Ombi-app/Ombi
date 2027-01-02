@@ -5,6 +5,7 @@ namespace Ombi.Api.External.ExternalApis.Lidarr.Models
 {
     public class ArtistLookup
     {
+        public int id { get; set; }
         public string status { get; set; }
         public bool ended { get; set; }
         public string artistName { get; set; }

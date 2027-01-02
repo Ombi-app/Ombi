@@ -61,6 +61,17 @@ namespace Ombi.Core.Engine
         /// <returns></returns>
         public async Task<RequestEngineResult> RequestAlbum(MusicAlbumRequestViewModel model)
         {
+            var existingRequest = await MusicRepository.GetRequestAsync(model.ForeignAlbumId);
+            if (existingRequest != null && !existingRequest.Denied.GetValueOrDefault())
+            {
+                return new RequestEngineResult
+                {
+                    Result = false,
+                    Message = "Album has already been requested",
+                    ErrorMessage = "Album has already been requested"
+                };
+            }
+
             var s = await _lidarrSettings.GetSettingsAsync();
             var album = await _lidarrApi.GetAlbumByForeignId(model.ForeignAlbumId, s.ApiKey, s.FullUri);
             if (album == null)
@@ -85,12 +96,19 @@ namespace Ombi.Core.Engine
                 Rating = album.ratings?.value ?? 0m,
                 RequestedUserId = userDetails.Id,
                 Title = album.title,
-                Disk = album.images?.FirstOrDefault(x => x.coverType.Equals("disc"))?.url,
-                Cover = album.images?.FirstOrDefault(x => x.coverType.Equals("cover"))?.url,
+                Disk = album.images?.FirstOrDefault(x => string.Equals(x.coverType, "disc", StringComparison.OrdinalIgnoreCase))?.url,
+                Cover = album.images?.FirstOrDefault(x => string.Equals(x.coverType, "cover", StringComparison.OrdinalIgnoreCase))?.url,
                 ForeignArtistId = album?.artist?.foreignArtistId ?? string.Empty, // This needs to be populated to send to Lidarr for new requests
                 RequestedByAlias = model.RequestedByAlias
             };
-            if (requestModel.Cover.IsNullOrEmpty())
+            if (s.Enabled && s.SearchForMusicUsingLidarr)
+            {
+                // When searching via Lidarr, only use local Lidarr covers served through Ombi's proxy.
+                // Disc images frequently don't exist locally, so use the cover for the legacy disk field too.
+                requestModel.Cover = LidarrImageHelper.GetAlbumCoverUrl(album.id ?? 0, album.images, album.remoteCover);
+                requestModel.Disk = requestModel.Cover;
+            }
+            else if (requestModel.Cover.IsNullOrEmpty())
             {
                 requestModel.Cover = album.remoteCover;
             }

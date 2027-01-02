@@ -75,23 +75,59 @@ export class DiscoverCardComponent implements OnInit {
     }
 
     public async getAlbumInformation() {
-        this.searchService.getArtistInformation(this.result.id.toString()).subscribe(x => {
-            if (x.poster) {
-                this.result.posterPath = x.poster;
-                this.fullyLoaded = true;
-            } else {
-                this.searchService.getReleaseGroupArt(this.result.id.toString()).subscribe(art => {
-                    if (art.image) {
-                        this.result.posterPath = art.image;
-
+        if (!this.result.isArtistResult) {
+            this.searchService.getAlbum(this.result.id.toString()).subscribe({
+                next: x => {
+                    if (x) {
+                        this.result.requested = x.requested;
+                        this.result.approved = x.approved;
+                        this.result.available = x.available || x.fullyAvailable;
+                        if (x.title) {
+                            this.result.title = x.title;
+                        }
+                        if (x.image) {
+                            this.result.posterPath = x.image;
+                        }
                     }
-                })
+                    this.requestable = !this.result.available && !this.result.approved && !this.result.requested;
+                    this.fullyLoaded = true;
+                },
+                error: () => {
+                    this.requestable = !this.result.isArtistResult;
+                    this.fullyLoaded = true;
+                }
+            });
+            return;
+        }
+
+        // Artist card: refresh details via Ombi, never querying release-group art with an artist MBID.
+        this.requestable = false;
+        this.searchService.getArtistInformation(this.result.id.toString()).subscribe({
+            next: x => {
+                if (x) {
+                    if (x.poster) {
+                        this.result.posterPath = x.poster;
+                    }
+                    if (x.name) {
+                        this.result.title = x.startYear ? `${x.name} (${x.startYear})` : x.name;
+                    }
+                    if (x.overview) {
+                        this.result.overview = x.overview;
+                    }
+                }
+                this.fullyLoaded = true;
+            },
+            error: () => {
+                this.fullyLoaded = true;
             }
-            this.result.title = x.startYear ? `${x.name} (${x.startYear})` : x.name;
-            this.result.overview = x.overview;
-            this.fullyLoaded = true;
-            this.requestable = true;
         });
+    }
+
+    public getTypeTranslationKey(): string {
+        if (this.result.type === RequestType.album && this.result.isArtistResult) {
+            return "Common.artist";
+        }
+        return "Common." + RequestType[this.result.type];
     }
 
     public generateDetailsLink(): string {
@@ -100,8 +136,8 @@ export class DiscoverCardComponent implements OnInit {
                 return `/details/movie/${this.result.id}`;
             case RequestType.tvShow:
                 return `/details/tv/${this.result.id}`;
-            case RequestType.album: //Actually artist
-                return `/details/artist/${this.result.id}`;
+            case RequestType.album:
+                return `/details/artist/${this.result.artistId || this.result.id}`;
         }
     }
 
@@ -190,7 +226,37 @@ export class DiscoverCardComponent implements OnInit {
               this.requestMovie(movieRequest);
             });
             break;
+          case RequestType.album:
+            if (this.result.isArtistResult) {
+              this.loading = false;
+              break;
+            }
+            this.requestAlbum();
+            break;
         }
+    }
+
+    private requestAlbum() {
+        this.requestService.requestAlbum({ foreignAlbumId: this.result.id.toString() }).subscribe({
+          next: (response) => {
+            if (response.result) {
+              this.result.requested = true;
+              const message = this.translate.instant(
+                "Requests.RequestAddedSuccessfully",
+                { title: this.result.title }
+              );
+              this.messageService.send(message, "Ok");
+            } else {
+              this.messageService.sendRequestEngineResultError(response);
+            }
+
+            this.loading = false;
+          },
+          error: (error) => {
+            this.messageService.sendRequestEngineResultError(error);
+            this.loading = false;
+          },
+        });
     }
 
     private requestMovie(movieRequest: IMovieRequestModel) {

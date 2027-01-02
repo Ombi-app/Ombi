@@ -12,6 +12,11 @@
             </div>
         </a>
 
+        <div class="card-caption" *ngIf="result.title">
+            <div class="card-title-text" [title]="result.title">{{result.title}}</div>
+            <div class="card-subtitle-text" *ngIf="result.artistName" [title]="result.artistName">{{result.artistName}}</div>
+        </div>
+
         <!-- Status badge -->
         <ng-container *ngIf="getStatusClass() as statusClass">
             <div class="status-badge {{statusClass}}" id="status{{result.id}}">
@@ -22,7 +27,7 @@
 
         <!-- Media type badge -->
         <div class="type-badge" id="type{{result.id}}-{{RequestType[result.type]}}">
-            {{ 'Common.' + RequestType[result.type] | translate }}
+            {{ getTypeTranslationKey() | translate }}
         </div>
 
         <!-- Request button -->

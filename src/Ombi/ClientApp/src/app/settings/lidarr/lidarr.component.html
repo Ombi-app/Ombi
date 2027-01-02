@@ -115,6 +115,18 @@
               </mat-slide-toggle>
             </div>
 
+            <div class="md-form-field" style="margin-top:1em;">
+              <mat-slide-toggle formControlName="searchForMusicUsingLidarr">
+                Use Lidarr for music search
+              </mat-slide-toggle>
+              <p class="mat-hint" style="margin-left: 0.5em; margin-top: 0.25em;">
+                Search for music using Lidarr instead of querying MusicBrainz directly. This can help avoid MusicBrainz rate limits.
+                You can also configure Lidarr to use a local metadata provider such as
+                <a href="https://github.com/NC1107/lidarr-metadata-provider" target="_blank" rel="noopener noreferrer">lidarr-metadata-provider (NC1107)</a>
+                to further reduce the chance of being rate-limited by MusicBrainz.
+              </p>
+            </div>
+
           </div>
         </div>
         <div class="row">

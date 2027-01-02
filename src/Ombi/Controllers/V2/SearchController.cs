@@ -1,16 +1,23 @@
 ﻿using System;
+using System.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using Ombi.Core;
+using Ombi.Api.External.ExternalApis.Lidarr;
 using Ombi.Api.External.ExternalApis.TheMovieDb.Models;
 using Ombi.Core.Engine.V2;
 using Ombi.Core.Engine.Interfaces;
+using Ombi.Core.Helpers;
 using Ombi.Core.Models.Search;
 using Ombi.Core.Models.Search.V2;
 using Ombi.Core.Models.Search.V2.Music;
+using Ombi.Core.Settings;
+using Ombi.Settings.Settings.Models.External;
 using Ombi.Models;
 using Ombi.Api.External.ExternalApis.RottenTomatoes.Models;
 using Ombi.Api.External.ExternalApis.RottenTomatoes;
@@ -27,7 +34,8 @@ namespace Ombi.Controllers.V2
     {
         public SearchController(IMultiSearchEngine multiSearchEngine,
             IMovieEngineV2 v2Movie, ITVSearchEngineV2 v2Tv, IMusicSearchEngineV2 musicEngine, IRottenTomatoesApi rottenTomatoesApi,
-            IMediaCacheService mediaCacheService)
+            IMediaCacheService mediaCacheService, ISettingsService<LidarrSettings> lidarrSettings,
+            ILidarrApi lidarrApi, ICacheService cacheService, ILogger<SearchController> logger)
         {
             _multiSearchEngine = multiSearchEngine;
             _movieEngineV2 = v2Movie;
@@ -36,6 +44,10 @@ namespace Ombi.Controllers.V2
             _musicEngine = musicEngine;
             _rottenTomatoesApi = rottenTomatoesApi;
             _mediaCacheService = mediaCacheService;
+            _lidarrSettings = lidarrSettings;
+            _lidarrApi = lidarrApi;
+            _cacheService = cacheService;
+            _logger = logger;
         }
 
         private readonly IMultiSearchEngine _multiSearchEngine;
@@ -44,6 +56,18 @@ namespace Ombi.Controllers.V2
         private readonly IMusicSearchEngineV2 _musicEngine;
         private readonly IRottenTomatoesApi _rottenTomatoesApi;
         private readonly IMediaCacheService _mediaCacheService;
+        private readonly ISettingsService<LidarrSettings> _lidarrSettings;
+        private readonly ILidarrApi _lidarrApi;
+        private readonly ICacheService _cacheService;
+        private readonly ILogger<SearchController> _logger;
+
+        private const int MaxCoverImageBytes = 20 * 1024 * 1024;
+
+        private sealed class LidarrCoverCacheEntry
+        {
+            public byte[] Data { get; set; }
+            public string ContentType { get; set; }
+        }
 
         /// <summary>
         /// Returns search results for both TV and Movies
@@ -461,6 +485,84 @@ namespace Ombi.Controllers.V2
         public async Task<AlbumArt> GetReleaseGroupARt(string musicBrainzId)
         {
             return await _musicEngine.GetReleaseGroupArt(musicBrainzId, CancellationToken);
+        }
+
+        /// <summary>
+        /// Serves local Lidarr covers through Ombi so browsers never contact Lidarr (API key stays server-side)
+        /// or remote cover hosts directly. Only local artist/album cover filenames are accepted.
+        /// </summary>
+        [HttpGet("lidarr/image/{entityType}/{id:int}/{filename}")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetLidarrImage(string entityType, int id, string filename)
+        {
+            if (id <= 0 || !LidarrImageHelper.IsValidEntityType(entityType) || !LidarrImageHelper.IsValidFileName(filename))
+            {
+                return NotFound();
+            }
+
+            var settings = await _lidarrSettings.GetSettingsAsync();
+            if (settings == null || !settings.Enabled || string.IsNullOrEmpty(settings.FullUri))
+            {
+                return NotFound();
+            }
+
+            var normalizedType = entityType.ToLowerInvariant();
+            var cacheKey = $"LidarrMediaCover_{normalizedType}_{id}_{filename.ToLowerInvariant()}";
+            var image = await _cacheService.GetOrAddAsync(cacheKey,
+                () => FetchLidarrCover(normalizedType, id, filename, settings),
+                DateTimeOffset.Now.AddHours(24));
+
+            if (image?.Data == null || image.Data.Length == 0)
+            {
+                // Do not cache misses so covers added to Lidarr later can be picked up.
+                _cacheService.Remove(cacheKey);
+                return NotFound();
+            }
+
+            Response.Headers["Cache-Control"] = "public, max-age=86400";
+            return File(image.Data, image.ContentType);
+        }
+
+        private async Task<LidarrCoverCacheEntry> FetchLidarrCover(string entityType, int id, string filename, LidarrSettings settings)
+        {
+            try
+            {
+                using var response = await _lidarrApi.GetMediaCover(entityType, id, filename, settings.ApiKey, settings.FullUri);
+                if (response == null || response.StatusCode != HttpStatusCode.OK)
+                {
+                    return null;
+                }
+
+                var contentType = response.Content?.Headers?.ContentType?.MediaType;
+                if (string.IsNullOrEmpty(contentType) || !contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                if (response.Content.Headers.ContentLength.HasValue && response.Content.Headers.ContentLength.Value > MaxCoverImageBytes)
+                {
+                    return null;
+                }
+
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                if (bytes == null || bytes.Length == 0 || bytes.Length > MaxCoverImageBytes)
+                {
+                    return null;
+                }
+
+                return new LidarrCoverCacheEntry
+                {
+                    Data = bytes,
+                    ContentType = contentType
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Unable to fetch Lidarr media cover");
+                return null;
+            }
         }
 
         [HttpGet("ratings/movie/{name}/{year}")]

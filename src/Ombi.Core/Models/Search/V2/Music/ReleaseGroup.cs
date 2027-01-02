@@ -9,6 +9,7 @@ namespace Ombi.Core.Models.Search.V2.Music
         public string Title { get; set; }
         public string ReleaseDate { get; set; }
         public string ReleaseType { get; set; }
+        public string Image { get; set; }
         public decimal PercentOfTracks { get; set; }
         public bool Monitored { get; set; }
         public bool PartiallyAvailable => PercentOfTracks != 100 && PercentOfTracks > 0;

@@ -104,26 +104,40 @@ export class DiscoverSearchResultsComponent implements OnInit {
         this.results.forEach(m => {
 
             let mediaType = RequestType.movie;
+            let isArtistResult = false;
+            let artistId: string | undefined = undefined;
+
             if (m.mediaType == "movie") {
                 mediaType = RequestType.movie;
             } else if (m.mediaType == "tv") {
                 mediaType = RequestType.tvShow;
             } else if (m.mediaType == "Artist") {
                 mediaType = RequestType.album;
+                isArtistResult = true;
+                artistId = m.id;
+            } else if (m.mediaType == "Album") {
+                mediaType = RequestType.album;
+                artistId = m.artistId;
             }
 
-            let poster = `https://image.tmdb.org/t/p/w300/${m.poster}`;
-            if (!m.poster) {
-                if (mediaType === RequestType.movie) {
-                    poster = "images/default_movie_poster.png"
-                }
-                if (mediaType === RequestType.tvShow) {
-                    poster = "images/default_tv_poster.png"
+            let poster: string;
+            if (mediaType === RequestType.album) {
+                // Music posters from Lidarr search are already Ombi proxy URLs (or null).
+                poster = m.poster || "images/default-music-placeholder.png";
+            } else {
+                poster = `https://image.tmdb.org/t/p/w300/${m.poster}`;
+                if (!m.poster) {
+                    if (mediaType === RequestType.movie) {
+                        poster = "images/default_movie_poster.png"
+                    }
+                    if (mediaType === RequestType.tvShow) {
+                        poster = "images/default_tv_poster.png"
+                    }
                 }
             }
 
             this.discoverResults.push({
-                posterPath: mediaType !== RequestType.album ? poster : "images/default-music-placeholder.png",
+                posterPath: poster,
                 requested: false,
                 title: m.title,
                 type: mediaType,
@@ -136,7 +150,10 @@ export class DiscoverSearchResultsComponent implements OnInit {
                 denied: false,
                 background: "",
                 available: false,
-                tvMovieDb: mediaType === RequestType.tvShow ? true : false
+                tvMovieDb: mediaType === RequestType.tvShow ? true : false,
+                isArtistResult: isArtistResult,
+                artistId: artistId,
+                artistName: m.artistName
             });
         });
         this.finishLoading();

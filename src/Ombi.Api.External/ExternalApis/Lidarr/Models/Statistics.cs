@@ -8,5 +8,6 @@
         public int totalTrackCount { get; set; }
         public long sizeOnDisk { get; set; }
         public decimal percentOfEpisodes { get; set; }
+        public decimal percentOfTracks { get; set; }
     }
 }

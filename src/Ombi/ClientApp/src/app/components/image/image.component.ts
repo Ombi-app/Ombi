@@ -101,6 +101,7 @@ export class ImageComponent {
       case RequestType.tvShow:
         return this.baseUrl + this.defaultTv;
       case RequestType.album:
+      default:
         return this.baseUrl + this.defaultMusic;
     }
   }

@@ -1,0 +1,13 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+}
+
+:host ::ng-deep img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}

@@ -76,7 +76,7 @@ export class ArtistDetailsComponent {
     }
 
     public albumLoad(albums: IReleaseGroups[]) {
-        albums.forEach(a => this.allAlbums.push(a));
+        this.allAlbums = albums ? [...albums] : [];
     }
 
     public getBackground(): string {

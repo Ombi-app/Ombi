@@ -10,12 +10,14 @@ function createComponent() {
     getFullMovieDetails: vi.fn().mockReturnValue(of({})),
     getArtistInformation: vi.fn().mockReturnValue(of({})),
     getReleaseGroupArt: vi.fn().mockReturnValue(of({})),
+    getAlbum: vi.fn().mockReturnValue(of({})),
   };
   const mockDialog = {
     open: vi.fn().mockReturnValue({ afterClosed: () => of(null) }),
   };
   const mockRequestService = {
     requestMovie: vi.fn().mockReturnValue(of({ result: true })),
+    requestAlbum: vi.fn().mockReturnValue(of({ result: true })),
   };
   const mockMessageService = {
     send: vi.fn(),
@@ -74,6 +76,108 @@ describe('DiscoverCardComponent', () => {
       const { comp } = createComponent();
       comp.result = makeResult({ type: RequestType.album, id: 'abc-123' });
       expect(comp.generateDetailsLink()).toBe('/details/artist/abc-123');
+    });
+
+    it('should use artistId for album card details link when present', () => {
+      const { comp } = createComponent();
+      comp.result = makeResult({ type: RequestType.album, id: 'album-mbid', artistId: 'artist-mbid', isArtistResult: false });
+      expect(comp.generateDetailsLink()).toBe('/details/artist/artist-mbid');
+    });
+
+    it('should link artist card to artist details via its own id', () => {
+      const { comp } = createComponent();
+      comp.result = makeResult({ type: RequestType.album, id: 'artist-mbid', artistId: 'artist-mbid', isArtistResult: true });
+      expect(comp.generateDetailsLink()).toBe('/details/artist/artist-mbid');
+    });
+  });
+
+  describe('music cards', () => {
+    it('should return artist translation key for artist results', () => {
+      const { comp } = createComponent();
+      comp.result = makeResult({ type: RequestType.album, isArtistResult: true });
+      expect(comp.getTypeTranslationKey()).toBe('Common.artist');
+    });
+
+    it('should return album translation key for album results', () => {
+      const { comp } = createComponent();
+      comp.result = makeResult({ type: RequestType.album, isArtistResult: false });
+      expect(comp.getTypeTranslationKey()).toBe('Common.album');
+    });
+
+    it('should not fetch release group art with an artist MBID on artist cards', () => {
+      const { comp, mockSearchService } = createComponent();
+      mockSearchService.getArtistInformation.mockReturnValue(of({
+        name: 'Pearl Jam', startYear: '', poster: 'api/v2/search/lidarr/image/artist/483/poster.jpg', overview: 'Bio',
+      }));
+      comp.result = makeResult({ type: RequestType.album, id: 'artist-mbid', isArtistResult: true, posterPath: 'images/default-music-placeholder.png' });
+
+      comp.ngOnInit();
+
+      expect(mockSearchService.getArtistInformation).toHaveBeenCalledWith('artist-mbid');
+      expect(mockSearchService.getReleaseGroupArt).not.toHaveBeenCalled();
+      expect(comp.result.posterPath).toBe('api/v2/search/lidarr/image/artist/483/poster.jpg');
+      expect(comp.requestable).toBe(false);
+      expect(comp.fullyLoaded).toBe(true);
+    });
+
+    it('should fetch album details for request state on album cards', () => {
+      const { comp, mockSearchService } = createComponent();
+      mockSearchService.getAlbum.mockReturnValue(of({
+        requested: false, approved: false, available: false, fullyAvailable: false, title: 'Ten', image: 'api/v2/search/lidarr/image/album/4674/cover.jpg'
+      }));
+      comp.result = makeResult({
+        type: RequestType.album, id: 'album-mbid', artistId: 'artist-mbid',
+        isArtistResult: false, posterPath: 'api/v2/search/lidarr/image/album/4674/cover.jpg', title: 'Ten',
+      });
+
+      comp.ngOnInit();
+
+      expect(mockSearchService.getAlbum).toHaveBeenCalledWith('album-mbid');
+      expect(mockSearchService.getArtistInformation).not.toHaveBeenCalled();
+      expect(mockSearchService.getReleaseGroupArt).not.toHaveBeenCalled();
+      expect(comp.result.posterPath).toBe('api/v2/search/lidarr/image/album/4674/cover.jpg');
+      expect(comp.result.title).toBe('Ten');
+      expect(comp.requestable).toBe(true);
+      expect(comp.fullyLoaded).toBe(true);
+    });
+
+    it('should mark album card unavailable for request when already requested', () => {
+      const { comp, mockSearchService } = createComponent();
+      mockSearchService.getAlbum.mockReturnValue(of({
+        requested: true, approved: false, available: false, fullyAvailable: false, title: 'Ten'
+      }));
+      comp.result = makeResult({
+        type: RequestType.album, id: 'album-mbid', isArtistResult: false, requested: false,
+      });
+
+      comp.ngOnInit();
+
+      expect(comp.result.requested).toBe(true);
+      expect(comp.requestable).toBe(false);
+      expect(comp.fullyLoaded).toBe(true);
+    });
+
+    it('should request album by foreignAlbumId when requesting an album card', () => {
+      const { comp, mockRequestService, mockMessageService } = createComponent();
+      comp.result = makeResult({ type: RequestType.album, id: 'album-mbid', isArtistResult: false, title: 'Ten' });
+      const event = { preventDefault: vi.fn() };
+
+      comp.request(event, false);
+
+      expect(mockRequestService.requestAlbum).toHaveBeenCalledWith({ foreignAlbumId: 'album-mbid' });
+      expect(comp.result.requested).toBe(true);
+      expect(comp.loading).toBe(false);
+    });
+
+    it('should not request an album when request is invoked on an artist card', () => {
+      const { comp, mockRequestService } = createComponent();
+      comp.result = makeResult({ type: RequestType.album, id: 'artist-mbid', isArtistResult: true });
+      const event = { preventDefault: vi.fn() };
+
+      comp.request(event, false);
+
+      expect(mockRequestService.requestAlbum).not.toHaveBeenCalled();
+      expect(comp.loading).toBe(false);
     });
   });
 
