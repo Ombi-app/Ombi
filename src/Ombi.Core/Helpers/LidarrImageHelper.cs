@@ -34,7 +34,7 @@ namespace Ombi.Core.Helpers
         public static bool TryGetLocalFileName(string url, out string fileName)
         {
             fileName = null;
-            if (string.IsNullOrEmpty(url) || !url.StartsWith("/MediaCover/", StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(url))
             {
                 return false;
             }
@@ -44,6 +44,12 @@ namespace Ombi.Core.Helpers
             if (queryIndex >= 0)
             {
                 path = path.Substring(0, queryIndex);
+            }
+
+            var mediaCoverIndex = path.IndexOf("/MediaCover/", StringComparison.Ordinal);
+            if (mediaCoverIndex < 0)
+            {
+                return false;
             }
 
             var lastSlash = path.LastIndexOf('/');

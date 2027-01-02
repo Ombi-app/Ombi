@@ -9,6 +9,8 @@ namespace Ombi.Core.Tests.Helpers
     {
         [TestCase("/MediaCover/483/poster.jpg?lastWrite=123", "poster.jpg", true)]
         [TestCase("/MediaCover/Albums/4674/cover-500.png", "cover-500.png", true)]
+        [TestCase("/lidarr/MediaCover/Albums/4674/cover.jpg?lastWrite=123", "cover.jpg", true)]
+        [TestCase("/lidarr/MediaCover/483/poster.jpg", "poster.jpg", true)]
         [TestCase("/MediaCoverProxy/hash/front-500", null, false)]
         [TestCase("https://coverartarchive.org/release-group/abc/front-500.jpg", null, false)]
         [TestCase("https://images.lidarr.audio/cache/abc.jpg", null, false)]
