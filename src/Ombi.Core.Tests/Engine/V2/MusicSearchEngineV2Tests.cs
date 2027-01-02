@@ -399,7 +399,7 @@ namespace Ombi.Core.Tests.Engine.V2
         }
 
         [Test]
-        public async Task LidarrOnly_GetReleaseGroupArt_NeverCallsCoverArtArchive()
+        public async Task LidarrOnly_GetReleaseGroupArt_UsesLidarrFirstThenFallsBackToCoverArtArchive()
         {
             UseLidarrOnlySettings();
             _lidarrApi.Setup(x => x.AlbumInformation("lib-album", It.IsAny<string>(), It.IsAny<string>()))
@@ -411,13 +411,25 @@ namespace Ombi.Core.Tests.Engine.V2
                 });
             _lidarrApi.Setup(x => x.AlbumInformation("non-lib-album", It.IsAny<string>(), It.IsAny<string>()))
                 .ReturnsAsync((AlbumByForeignId)null);
+            _musicApi.Setup(x => x.GetCoverArtForReleaseGroup("non-lib-album", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Ombi.Api.External.ExternalApis.MusicBrainz.Models.ReleaseGroupArt
+                {
+                    images = new[]
+                    {
+                        new Ombi.Api.External.ExternalApis.MusicBrainz.Models.Image
+                        {
+                            thumbnails = new Ombi.Api.External.ExternalApis.MusicBrainz.Models.Thumbnails { small = "http://coverartarchive.org/release-group/non-lib/front-250.jpg" }
+                        }
+                    }
+                });
 
             var libArt = await _engine.GetReleaseGroupArt("lib-album", CancellationToken.None);
             var nonLibArt = await _engine.GetReleaseGroupArt("non-lib-album", CancellationToken.None);
 
             Assert.That(libArt.Image, Is.EqualTo("api/v2/search/lidarr/image/album/4674/cover.jpg"));
-            Assert.That(nonLibArt.Image, Is.Null);
-            _musicApi.Verify(x => x.GetCoverArtForReleaseGroup(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.That(nonLibArt.Image, Is.EqualTo("https://coverartarchive.org/release-group/non-lib/front-250.jpg"));
+            _musicApi.Verify(x => x.GetCoverArtForReleaseGroup("lib-album", It.IsAny<CancellationToken>()), Times.Never);
+            _musicApi.Verify(x => x.GetCoverArtForReleaseGroup("non-lib-album", It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Test]
