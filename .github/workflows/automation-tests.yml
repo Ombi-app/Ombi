@@ -140,11 +140,10 @@ jobs:
 
     - name: Cypress Tests (full suite)
       if: matrix.cypress_spec == ''
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@v6
       with:
         record: true
-        browser: chrome
-        headless: true
+        browser: electron
         working-directory: tests
         wait-on: http://localhost:3577/
         wait-on-timeout: 600
@@ -155,11 +154,10 @@ jobs:
 
     - name: Cypress Tests (smoke)
       if: matrix.cypress_spec != ''
-      uses: cypress-io/github-action@v4
+      uses: cypress-io/github-action@v6
       with:
         record: true
-        browser: chrome
-        headless: true
+        browser: electron
         working-directory: tests
         spec: ${{ matrix.cypress_spec }}
         wait-on: http://localhost:3577/
@@ -232,7 +230,7 @@ jobs:
       uses: cypress-io/github-action@v6
       with:
         record: true
-        browser: chrome
+        browser: electron
         working-directory: tests
         spec: "cypress/features/01-wizard/wizard.feature,cypress/features/login/login.feature,cypress/tests/login/login.spec.ts"
         wait-on: http://localhost:3577/
@@ -245,7 +243,7 @@ jobs:
       uses: cypress-io/github-action@v6
       with:
         record: true
-        browser: chrome
+        browser: electron
         working-directory: tests
         wait-on: http://localhost:3577/
         wait-on-timeout: 600
