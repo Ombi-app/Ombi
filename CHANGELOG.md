@@ -1,3 +1,12 @@
+## [4.60.21](https://github.com/Ombi-app/Ombi/compare/v4.60.20...v4.60.21) (2027-01-02)
+
+
+### Bug Fixes
+
+* update Cypress GitHub action for Cypress 15 ([#5501](https://github.com/Ombi-app/Ombi/issues/5501)) ([52ba1ad](https://github.com/Ombi-app/Ombi/commit/52ba1ad2c61c9d75dc5c9ab09cf3fa2a2489d78b))
+
+
+
 ## [4.60.20](https://github.com/Ombi-app/Ombi/compare/v4.60.19...v4.60.20) (2026-11-06)
 
 
@@ -549,15 +558,6 @@
 
 
 ## [4.55.7](https://github.com/Ombi-app/Ombi/compare/v4.55.6...v4.55.7) (2026-03-01)
-
-
-
-## [4.55.6](https://github.com/Ombi-app/Ombi/compare/v4.55.5...v4.55.6) (2026-02-22)
-
-
-### Bug Fixes
-
-* base url issue [#5343](https://github.com/Ombi-app/Ombi/issues/5343) ([fb39386](https://github.com/Ombi-app/Ombi/commit/fb39386e1615cd2eabb882484b64e6a76485e4cb))
 
 
 
