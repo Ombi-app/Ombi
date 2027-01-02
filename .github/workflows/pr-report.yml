@@ -38,10 +38,29 @@ jobs:
           mkdir -p test-results
           cat > test-results/dummy.trx <<'TRX'
           <?xml version="1.0" encoding="utf-8"?>
-          <TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+          <TestRun id="00000000-0000-0000-0000-000000000000" name="Test" runUser="ci" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+            <Times creation="2027-01-02T00:00:00.000Z" queuing="2027-01-02T00:00:00.000Z" start="2027-01-02T00:00:00.000Z" finish="2027-01-02T00:00:00.001Z" />
+            <TestSettings name="default" id="00000000-0000-0000-0000-000000000001">
+              <Execution><TestTypeSpecific /></Execution>
+            </TestSettings>
             <Results>
-              <UnitTestResult testName="PRReportSmokeTest" outcome="Passed" />
+              <UnitTestResult executionId="00000000-0000-0000-0000-000000000002" testId="00000000-0000-0000-0000-000000000003" testName="PRReportSmokeTest" computerName="ci" duration="00:00:00.001" startTime="2027-01-02T00:00:00.000Z" endTime="2027-01-02T00:00:00.001Z" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="00000000-0000-0000-0000-000000000004" />
             </Results>
+            <TestDefinitions>
+              <UnitTest name="PRReportSmokeTest" id="00000000-0000-0000-0000-000000000003">
+                <Execution id="00000000-0000-0000-0000-000000000002" />
+                <TestMethod codeBase="Dummy" adapterTypeName="executor://xunit/VsTestRunner2" className="Dummy" name="PRReportSmokeTest" />
+              </UnitTest>
+            </TestDefinitions>
+            <TestEntries>
+              <TestEntry testId="00000000-0000-0000-0000-000000000003" executionId="00000000-0000-0000-0000-000000000002" testListId="00000000-0000-0000-0000-000000000004" />
+            </TestEntries>
+            <TestLists>
+              <TestList name="Results Not in a List" id="00000000-0000-0000-0000-000000000004" />
+            </TestLists>
+            <ResultSummary outcome="Completed">
+              <Counters total="1" executed="1" passed="1" failed="0" />
+            </ResultSummary>
           </TestRun>
           TRX
 
