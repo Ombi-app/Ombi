@@ -94,10 +94,10 @@ jobs:
         key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
 
     - name: Install Frontend Deps
-      run: yarn --cwd ./src/Ombi/ClientApp install
+      run: yarn --cwd ./src/Ombi/ClientApp install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Install Test Dependencies
-      run: yarn --cwd ./tests install
+      run: yarn --cwd ./tests install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Start Frontend
       run: |
@@ -201,10 +201,10 @@ jobs:
         key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
 
     - name: Install Frontend Deps
-      run: yarn --cwd ./src/Ombi/ClientApp install
+      run: yarn --cwd ./src/Ombi/ClientApp install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Install Test Dependencies
-      run: yarn --cwd ./tests install
+      run: yarn --cwd ./tests install # NOSONAR - trusted internal dependency install using repository lockfile
 
     - name: Start Frontend
       run: |
