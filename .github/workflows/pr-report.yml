@@ -7,9 +7,6 @@ on:
   workflow_run:
     workflows: ["PR Build"]
     types: [completed]
-  # TEMPORARY: verify the reporter fix in PR CI, then remove.
-  pull_request:
-    branches: [ develop ]
 
 permissions:
   checks: write
@@ -23,46 +20,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download test results artifact
-        if: github.event_name == 'workflow_run'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: test-results
           path: test-results
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      # TEMPORARY: create a dummy TRX for PR verification, then remove.
-      - name: Create dummy test result (temporary PR verification)
-        if: github.event_name == 'pull_request'
-        run: |
-          mkdir -p test-results
-          cat > test-results/dummy.trx <<'TRX'
-          <?xml version="1.0" encoding="utf-8"?>
-          <TestRun id="00000000-0000-0000-0000-000000000000" name="Test" runUser="ci" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
-            <Times creation="2027-01-02T00:00:00.000Z" queuing="2027-01-02T00:00:00.000Z" start="2027-01-02T00:00:00.000Z" finish="2027-01-02T00:00:00.001Z" />
-            <TestSettings name="default" id="00000000-0000-0000-0000-000000000001">
-              <Execution><TestTypeSpecific /></Execution>
-            </TestSettings>
-            <Results>
-              <UnitTestResult executionId="00000000-0000-0000-0000-000000000002" testId="00000000-0000-0000-0000-000000000003" testName="PRReportSmokeTest" computerName="ci" duration="00:00:00.001" startTime="2027-01-02T00:00:00.000Z" endTime="2027-01-02T00:00:00.001Z" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="00000000-0000-0000-0000-000000000004" />
-            </Results>
-            <TestDefinitions>
-              <UnitTest name="PRReportSmokeTest" id="00000000-0000-0000-0000-000000000003">
-                <Execution id="00000000-0000-0000-0000-000000000002" />
-                <TestMethod codeBase="Dummy" adapterTypeName="executor://xunit/VsTestRunner2" className="Dummy" name="PRReportSmokeTest" />
-              </UnitTest>
-            </TestDefinitions>
-            <TestEntries>
-              <TestEntry testId="00000000-0000-0000-0000-000000000003" executionId="00000000-0000-0000-0000-000000000002" testListId="00000000-0000-0000-0000-000000000004" />
-            </TestEntries>
-            <TestLists>
-              <TestList name="Results Not in a List" id="00000000-0000-0000-0000-000000000004" />
-            </TestLists>
-            <ResultSummary outcome="Completed">
-              <Counters total="1" executed="1" passed="1" failed="0" />
-            </ResultSummary>
-          </TestRun>
-          TRX
 
       - name: Publish test results
         uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc # v1
@@ -73,7 +36,6 @@ jobs:
           reporter: dotnet-trx
 
       - name: Find associated PR
-        if: github.event_name == 'workflow_run'
         id: find-pr
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
@@ -93,7 +55,7 @@ jobs:
             }
 
       - name: Comment on PR
-        if: github.event_name == 'workflow_run' && steps.find-pr.outputs.found == 'true'
+        if: steps.find-pr.outputs.found == 'true'
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
