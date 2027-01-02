@@ -160,6 +160,32 @@ namespace Ombi.Tests.Middlewear
             nextMock.Verify(x => x.Invoke(It.IsAny<HttpContext>()), Times.Once);
         }
 
+        [TestCase("validkey", "validkey", 200)]
+        [TestCase("validkey", "VALIDKEY", 200)]
+        [TestCase("validkey", "otherkey", 401)]
+        [TestCase("validkey", "validkey1", 401)]
+        [TestCase("validkey", "", 401)]
+        [TestCase(null, "validkey", 401)]
+        [TestCase("", "", 401)]
+        public async Task ValidateApiKey_ComparesWithStoredKey(string stored, string supplied, int expectedStatus)
+        {
+            var context = GetContext();
+            context.Request.Path = "/api";
+            context.Request.Headers["ApiKey"] = supplied;
+
+            var settingsMock = new Mock<ISettingsService<OmbiSettings>>();
+            settingsMock.Setup(x => x.GetSettingsAsync()).ReturnsAsync(new OmbiSettings { ApiKey = stored });
+            _serviceProviderMock.Setup(x => x.GetService(typeof(ISettingsService<OmbiSettings>))).Returns(settingsMock.Object);
+
+            var nextMock = new Mock<RequestDelegate>();
+            nextMock.Setup(n => n.Invoke(It.IsAny<HttpContext>())).Returns(Task.CompletedTask);
+
+            await new ApiKeyMiddlewear(nextMock.Object).Invoke(context);
+
+            Assert.That(context.Response.StatusCode, Is.EqualTo(expectedStatus));
+            nextMock.Verify(x => x.Invoke(It.IsAny<HttpContext>()), expectedStatus == 200 ? Times.Once() : Times.Never());
+        }
+
         private HttpContext GetContext()
         {
             var context = new DefaultHttpContext();

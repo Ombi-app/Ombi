@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
@@ -16,6 +18,8 @@ namespace Ombi.Api.IntegrationTests.Harness
     public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
     {
         public const string Scheme = "Test";
+        /// <summary>Optional comma separated list of roles to use for the request instead of the defaults.</summary>
+        public const string RolesHeader = "X-Test-Roles";
         public const string TestUserName = "testuser";
         public const string TestUserId = "test-user-id";
 
@@ -27,22 +31,27 @@ namespace Ombi.Api.IntegrationTests.Harness
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
-            var claims = new[]
+            if (Request.Headers.TryGetValue(RolesHeader, out var roles))
+            {
+                return Task.FromResult(AuthenticateResult.Success(CreateTicket(roles.ToString().Split(','))));
+            }
+
+            return Task.FromResult(AuthenticateResult.Success(CreateTicket(
+                OmbiRoles.Admin, OmbiRoles.PowerUser, OmbiRoles.RequestMovie, OmbiRoles.RequestTv)));
+        }
+
+        private static AuthenticationTicket CreateTicket(params string[] roles)
+        {
+            var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.Name, TestUserName),
                 new Claim(ClaimTypes.NameIdentifier, TestUserId),
                 new Claim("id", TestUserId),
-                new Claim(ClaimTypes.Role, OmbiRoles.Admin),
-                new Claim(ClaimTypes.Role, OmbiRoles.PowerUser),
-                new Claim(ClaimTypes.Role, OmbiRoles.RequestMovie),
-                new Claim(ClaimTypes.Role, OmbiRoles.RequestTv),
             };
+            claims.AddRange(roles.Select(x => new Claim(ClaimTypes.Role, x)));
 
             var identity = new ClaimsIdentity(claims, Scheme);
-            var principal = new ClaimsPrincipal(identity);
-            var ticket = new AuthenticationTicket(principal, Scheme);
-
-            return Task.FromResult(AuthenticateResult.Success(ticket));
+            return new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme);
         }
     }
 }

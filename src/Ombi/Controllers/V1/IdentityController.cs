@@ -107,6 +107,7 @@ namespace Ombi.Controllers.V1
         [HttpPost("Wizard")]
         [ApiExplorerSettings(IgnoreApi = true)]
         [AllowAnonymous]
+        [ServiceFilter(typeof(WizardActionFilter))]
         public async Task<SaveWizardResult> CreateWizardUser([FromBody] CreateUserWizardModel user)
         {
             var users = UserManager.Users;
@@ -608,6 +609,15 @@ namespace Ombi.Controllers.V1
             }
             // Get the user
             var user = await UserManager.Users.FirstOrDefaultAsync(x => x.Id == ui.Id);
+            if (user == null)
+            {
+                return Error("The user does not exist");
+            }
+            var userRoles = await UserManager.GetRolesAsync(user);
+            if (!CanModifyUser(userRoles))
+            {
+                return Error("You do not have the correct permissions to update this user");
+            }
             user.Alias = ui.Alias;
             user.Email = ui.EmailAddress;
             user.MovieRequestLimit = ui.MovieRequestLimit;
@@ -633,9 +643,6 @@ namespace Ombi.Controllers.V1
                     Errors = updateResult.Errors.Select(x => x.Description).ToList()
                 };
             }
-
-            // Get the roles
-            var userRoles = await UserManager.GetRolesAsync(user);
 
             // Am I modifying myself?
             var modifyingSelf = user.UserName.Equals(User.Identity.Name, StringComparison.CurrentCultureIgnoreCase);
@@ -930,7 +937,7 @@ namespace Ombi.Controllers.V1
         public async Task<string> GetUserAccessToken(string userId)
         {
             var user = await UserManager.Users.FirstOrDefaultAsync(x => x.Id == userId);
-            if (user == null)
+            if (user == null || !CanModifyUser(await UserManager.GetRolesAsync(user)))
             {
                 return Guid.Empty.ToString("N");
             }
