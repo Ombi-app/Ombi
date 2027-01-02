@@ -61,6 +61,17 @@ namespace Ombi.Core.Engine
         /// <returns></returns>
         public async Task<RequestEngineResult> RequestAlbum(MusicAlbumRequestViewModel model)
         {
+            var existingRequest = await MusicRepository.GetRequestAsync(model.ForeignAlbumId);
+            if (existingRequest != null && !existingRequest.Denied.GetValueOrDefault())
+            {
+                return new RequestEngineResult
+                {
+                    Result = false,
+                    Message = "Album has already been requested",
+                    ErrorMessage = "Album has already been requested"
+                };
+            }
+
             var s = await _lidarrSettings.GetSettingsAsync();
             var album = await _lidarrApi.GetAlbumByForeignId(model.ForeignAlbumId, s.ApiKey, s.FullUri);
             if (album == null)
