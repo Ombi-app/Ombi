@@ -10,6 +10,7 @@ function createComponent() {
     getFullMovieDetails: vi.fn().mockReturnValue(of({})),
     getArtistInformation: vi.fn().mockReturnValue(of({})),
     getReleaseGroupArt: vi.fn().mockReturnValue(of({})),
+    getAlbum: vi.fn().mockReturnValue(of({})),
   };
   const mockDialog = {
     open: vi.fn().mockReturnValue({ afterClosed: () => of(null) }),
@@ -119,8 +120,11 @@ describe('DiscoverCardComponent', () => {
       expect(comp.fullyLoaded).toBe(true);
     });
 
-    it('should not fetch extra info or cover art on album cards', () => {
+    it('should fetch album details for request state on album cards', () => {
       const { comp, mockSearchService } = createComponent();
+      mockSearchService.getAlbum.mockReturnValue(of({
+        requested: false, approved: false, available: false, fullyAvailable: false, title: 'Ten', image: 'api/v2/search/lidarr/image/album/4674/cover.jpg'
+      }));
       comp.result = makeResult({
         type: RequestType.album, id: 'album-mbid', artistId: 'artist-mbid',
         isArtistResult: false, posterPath: 'api/v2/search/lidarr/image/album/4674/cover.jpg', title: 'Ten',
@@ -128,11 +132,28 @@ describe('DiscoverCardComponent', () => {
 
       comp.ngOnInit();
 
+      expect(mockSearchService.getAlbum).toHaveBeenCalledWith('album-mbid');
       expect(mockSearchService.getArtistInformation).not.toHaveBeenCalled();
       expect(mockSearchService.getReleaseGroupArt).not.toHaveBeenCalled();
       expect(comp.result.posterPath).toBe('api/v2/search/lidarr/image/album/4674/cover.jpg');
       expect(comp.result.title).toBe('Ten');
       expect(comp.requestable).toBe(true);
+      expect(comp.fullyLoaded).toBe(true);
+    });
+
+    it('should mark album card unavailable for request when already requested', () => {
+      const { comp, mockSearchService } = createComponent();
+      mockSearchService.getAlbum.mockReturnValue(of({
+        requested: true, approved: false, available: false, fullyAvailable: false, title: 'Ten'
+      }));
+      comp.result = makeResult({
+        type: RequestType.album, id: 'album-mbid', isArtistResult: false, requested: false,
+      });
+
+      comp.ngOnInit();
+
+      expect(comp.result.requested).toBe(true);
+      expect(comp.requestable).toBe(false);
       expect(comp.fullyLoaded).toBe(true);
     });
 
