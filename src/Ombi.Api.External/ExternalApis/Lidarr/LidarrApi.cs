@@ -69,7 +69,11 @@ namespace Ombi.Api.External.ExternalApis.Lidarr
             request.AddQueryString("term", $"lidarr:{foreignArtistId}");
             AddHeaders(request, apiKey);
             var artists = await _api.Request<List<ArtistResult>>(request, token);
-            return artists?.FirstOrDefault();
+            if (artists == null)
+            {
+                throw new HttpRequestException("Lidarr artist lookup returned no response.");
+            }
+            return artists.FirstOrDefault();
         }
 
         public async Task<AlbumLookup> GetAlbumByForeignId(string foreignArtistId, string apiKey, string baseUrl)
@@ -79,7 +83,11 @@ namespace Ombi.Api.External.ExternalApis.Lidarr
             request.AddQueryString("term", $"lidarr:{foreignArtistId}");
             AddHeaders(request, apiKey);
             var albums = await _api.Request<List<AlbumLookup>>(request);
-            return albums?.FirstOrDefault();
+            if (albums == null)
+            {
+                throw new HttpRequestException("Lidarr album lookup returned no response.");
+            }
+            return albums.FirstOrDefault();
         }
 
         public Task<List<LidarrSearchResult>> Search(string searchTerm, string apiKey, string baseUrl, CancellationToken token = default)
@@ -169,12 +177,17 @@ namespace Ombi.Api.External.ExternalApis.Lidarr
             return (await _api.Request<List<AlbumResponse>>(request)).FirstOrDefault();
         }
 
-        public Task<List<AlbumResponse>> GetAllAlbumsByArtistId(int artistId, string apiKey, string baseUrl)
+        public async Task<List<AlbumResponse>> GetAllAlbumsByArtistId(int artistId, string apiKey, string baseUrl)
         {
             var request = new Request($"{ApiVersion}/album", baseUrl, HttpMethod.Get);
             request.AddQueryString("artistId", artistId.ToString());
             AddHeaders(request, apiKey);
-            return _api.Request<List<AlbumResponse>>(request);
+            var albums = await _api.Request<List<AlbumResponse>>(request);
+            if (albums == null)
+            {
+                throw new HttpRequestException("Lidarr albums lookup returned no response.");
+            }
+            return albums;
         }
 
         public Task<List<MetadataProfile>> GetMetadataProfile(string apiKey, string baseUrl)
