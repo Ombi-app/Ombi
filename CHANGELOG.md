@@ -1,3 +1,7 @@
+## [4.60.22](https://github.com/Ombi-app/Ombi/compare/v4.60.21...v4.60.22) (2027-01-02)
+
+
+
 ## [4.60.21](https://github.com/Ombi-app/Ombi/compare/v4.60.20...v4.60.21) (2027-01-02)
 
 
@@ -554,10 +558,6 @@
 ### Features
 
 * add Docker image publishing to CI pipeline ([2268f7b](https://github.com/Ombi-app/Ombi/commit/2268f7b8f4b72001c1821e892d1f43e09af5e4fe))
-
-
-
-## [4.55.7](https://github.com/Ombi-app/Ombi/compare/v4.55.6...v4.55.7) (2026-03-01)
 
 
 
