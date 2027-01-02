@@ -75,18 +75,18 @@ jobs:
     name: "E2E Tests (${{ matrix.db }} - ${{ matrix.test_scope }})"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
       with:
         dotnet-version: 8.0.x
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version: '20'
 
-    - uses: actions/cache@v4
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           '**/node_modules'
@@ -140,7 +140,7 @@ jobs:
 
     - name: Cypress Tests (full suite)
       if: matrix.cypress_spec == ''
-      uses: cypress-io/github-action@v6
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
         browser: electron
@@ -154,7 +154,7 @@ jobs:
 
     - name: Cypress Tests (smoke)
       if: matrix.cypress_spec != ''
-      uses: cypress-io/github-action@v6
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
         browser: electron
@@ -182,18 +182,18 @@ jobs:
     name: "E2E Tests (sqlite - smoke)"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
       with:
         dotnet-version: 8.0.x
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version: '20'
 
-    - uses: actions/cache@v4
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           '**/node_modules'
@@ -227,7 +227,7 @@ jobs:
       run: sleep 20
 
     - name: Cypress Tests (smoke)
-      uses: cypress-io/github-action@v6
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
         browser: electron
@@ -240,7 +240,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Cypress Tests - All other tests
-      uses: cypress-io/github-action@v6
+      uses: cypress-io/github-action@f790eee7a50d9505912f50c2095510be7de06aa7 # v6
       with:
         record: true
         browser: electron
