@@ -107,6 +107,9 @@
                     <div class="row">
                         <div class="col-12">
                             <artist-release-panel (onAlbumSelect)="albumSelected($event)" (albumLoad)="albumLoad($event)" *ngIf="artist.releaseGroups.length > 0" [releases]="artist.releaseGroups"></artist-release-panel>
+                            <small *ngIf="artist.releaseGroups?.length > 0" class="text-muted d-block mt-2">
+                                {{'MediaDetails.AlbumListMayBeIncomplete' | translate}}
+                            </small>
                         </div>
                     </div>
 
