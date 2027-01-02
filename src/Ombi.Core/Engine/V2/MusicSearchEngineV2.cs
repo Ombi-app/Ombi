@@ -303,6 +303,11 @@ namespace Ombi.Core.Engine.V2
                 _logger?.LogWarning(ex, "Unable to retrieve discography for artist from Lidarr");
             }
 
+            foreach (var release in releases)
+            {
+                await RunSearchRules(release);
+            }
+
             return releases;
         }
 
