@@ -107,6 +107,7 @@ namespace Ombi.Controllers.V1
         [HttpPost("Wizard")]
         [ApiExplorerSettings(IgnoreApi = true)]
         [AllowAnonymous]
+        [ServiceFilter(typeof(WizardActionFilter))]
         public async Task<SaveWizardResult> CreateWizardUser([FromBody] CreateUserWizardModel user)
         {
             var users = UserManager.Users;

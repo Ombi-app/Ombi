@@ -158,6 +158,12 @@ namespace Ombi
             ctx.Seed();
             var settingsctx = serviceProvider.GetService<SettingsContext>();
             settingsctx.Seed();
+            // Use a new scope, the settings may have already been saved (and tracked) above
+            using (var scope = serviceProvider.CreateScope())
+            {
+                scope.ServiceProvider.GetRequiredService<ISettingsService<OmbiSettings>>()
+                    .SyncSetupState(scope.ServiceProvider.GetRequiredService<OmbiUserManager>()).GetAwaiter().GetResult();
+            }
 
             var provider = new FileExtensionContentTypeProvider { Mappings = { [".map"] = "application/octet-stream" } };
 
