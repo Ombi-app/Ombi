@@ -521,7 +521,8 @@ namespace Ombi.Schedule.Jobs.Ombi
                 int.TryParse(content.TheMovieDbId, out var movieDbId);
                 var info = await _movieApi.GetMovieInformationWithExtraInfo(movieDbId, defaultLanguageCode);
                 var mediaurl = content.Url;
-                if (info == null)
+                // A 404 from TMDB maps to an empty DTO rather than null
+                if (info == null || string.IsNullOrEmpty(info.Title))
                 {
                     _log.LogError($"TMDB does not know movie {content.Title}. This shouldn't happen because our media server knows it as ID '{movieDbId}'.");
                     continue;
@@ -605,7 +606,7 @@ namespace Ombi.Schedule.Jobs.Ombi
 
             AddTitle($"https://www.imdb.com/title/{info.ImdbId}/", $"{info.Title} {releaseDate}");
 
-            var summary = info.Overview;
+            var summary = info.Overview ?? string.Empty;
             if (summary.Length > 280)
             {
                 summary = summary.Remove(280);
@@ -613,7 +614,7 @@ namespace Ombi.Schedule.Jobs.Ombi
             }
             AddParagraph(summary);
 
-            if (info.Genres.Any())
+            if (info.Genres?.Any() == true)
             {
                 AddGenres($"{Texts.GenresLabel} {string.Join(", ", info.Genres.Select(x => x.Name.ToString()).ToArray())}");
             }
